@@ -1,522 +1,467 @@
 import streamlit as st
 import streamlit.components.v1 as components
 
-# Configuração inicial da página Streamlit
+# Configuração da página do Streamlit
 st.set_page_config(
-    page_title="Cobra Cósmica - Labirinto Galáctico",
-    page_icon="🐍",
-    layout="wide",
+    page_title="Cobrinha Galáctica",
+    page_icon="🌌",
+    layout="centered",
     initial_sidebar_state="collapsed"
 )
 
-# Estilo CSS para remover margens e deixar o visual imersivo
+# Estilo CSS para limpar margens e deixar o fundo espacial
 st.markdown("""
     <style>
-        .block-container {
-            padding-top: 1rem;
-            padding-bottom: 0rem;
-            padding-left: 1rem;
-            padding-right: 1rem;
-        }
-        header {visibility: hidden;}
-        footer {visibility: hidden;}
-        body {
+        .stApp {
             background-color: #050510;
             color: #ffffff;
+        }
+        #MainMenu {visibility: hidden;}
+        footer {visibility: hidden;}
+        header {visibility: hidden;}
+        .block-container {
+            padding-top: 1rem;
+            padding-bottom: 1rem;
         }
     </style>
 """, unsafe_allow_html=True)
 
-# Motor do Jogo (HTML5 Canvas + CSS + JS) embutido no arquivo único Python
-game_code = """
+st.markdown("<h2 style='text-align: center; color: #a78bfa; margin-bottom: 0;'>🌌 Cobrinha Galáctica</h2>", unsafe_allow_html=True)
+st.markdown("<p style='text-align: center; color: #94a3b8; font-size: 0.9rem;'>Use o mouse ou arraste o dedo na tela para guiar. Os buracos negros são portais!</p>", unsafe_allow_html=True)
+
+# Motor do Jogo (HTML5 Canvas + JS embutido)
+game_html = """
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
-    * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-        user-select: none;
-        -webkit-user-select: none;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     body {
-        background-color: #03030a;
-        overflow: hidden;
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: transparent;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        height: 100vh;
-        width: 100vw;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        overflow: hidden;
         touch-action: none;
     }
     #hud {
-        position: absolute;
-        top: 15px;
-        width: 90%;
-        max-width: 800px;
+        width: 100%;
+        max-width: 650px;
         display: flex;
         justify-content: space-between;
-        align-items: center;
-        color: #fff;
-        font-size: 1.2rem;
+        padding: 10px 15px;
+        background: rgba(15, 23, 42, 0.75);
+        border: 1px solid rgba(139, 92, 246, 0.4);
+        border-radius: 12px 12px 0 0;
+        color: #f8fafc;
+        font-size: 16px;
         font-weight: bold;
-        z-index: 10;
-        text-shadow: 0 0 10px #00f2ff;
-        pointer-events: none;
+        backdrop-filter: blur(5px);
     }
-    .score-box {
-        background: rgba(15, 15, 40, 0.7);
-        padding: 8px 18px;
-        border-radius: 20px;
-        border: 1px solid rgba(0, 242, 255, 0.4);
-        backdrop-filter: blur(4px);
+    .score-val { color: #38bdf8; }
+    .high-val { color: #fbbf24; }
+    #game-container {
+        position: relative;
+        width: 100%;
+        max-width: 650px;
+        border: 2px solid rgba(139, 92, 246, 0.6);
+        border-top: none;
+        border-radius: 0 0 12px 12px;
+        overflow: hidden;
+        box-shadow: 0 0 30px rgba(139, 92, 246, 0.3);
     }
     canvas {
         display: block;
-        border-radius: 12px;
-        box-shadow: 0 0 30px rgba(100, 0, 255, 0.35), 0 0 10px rgba(0, 242, 255, 0.2);
-        border: 1px solid rgba(138, 43, 226, 0.5);
+        width: 100%;
+        height: auto;
+        background: #030014;
         cursor: crosshair;
     }
-    #gameOverModal {
+    #overlay {
         position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        background: rgba(10, 10, 25, 0.92);
-        border: 2px solid #ff0055;
-        border-radius: 18px;
-        padding: 35px 45px;
-        text-align: center;
-        color: white;
-        box-shadow: 0 0 40px rgba(255, 0, 85, 0.5);
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(3, 0, 20, 0.82);
         display: none;
-        z-index: 20;
-        backdrop-filter: blur(8px);
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        backdrop-filter: blur(4px);
     }
-    #gameOverModal h1 {
-        color: #ff0055;
-        font-size: 2.2rem;
+    #overlay h1 {
+        color: #f43f5e;
+        font-size: 2.5rem;
         margin-bottom: 10px;
-        text-shadow: 0 0 12px #ff0055;
+        text-shadow: 0 0 15px rgba(244, 63, 94, 0.8);
     }
-    #gameOverModal p {
+    #overlay p {
+        color: #e2e8f0;
         font-size: 1.2rem;
-        margin-bottom: 22px;
-        color: #e0e0ff;
+        margin-bottom: 25px;
     }
-    #restartBtn {
-        background: linear-gradient(90deg, #00f2ff, #8a2be2);
-        color: white;
-        border: none;
-        padding: 12px 30px;
+    #restart-btn {
+        padding: 12px 32px;
         font-size: 1.1rem;
         font-weight: bold;
-        border-radius: 25px;
+        color: #fff;
+        background: linear-gradient(135deg, #8b5cf6, #ec4899);
+        border: none;
+        border-radius: 30px;
         cursor: pointer;
-        transition: transform 0.15s, box-shadow 0.15s;
-        box-shadow: 0 0 15px rgba(0, 242, 255, 0.6);
+        box-shadow: 0 0 20px rgba(236, 72, 153, 0.5);
+        transition: transform 0.2s, box-shadow 0.2s;
     }
-    #restartBtn:hover {
-        transform: scale(1.06);
-        box-shadow: 0 0 25px rgba(138, 43, 226, 0.9);
+    #restart-btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 0 25px rgba(236, 72, 153, 0.8);
+    }
+    #restart-btn:active {
+        transform: scale(0.95);
     }
 </style>
 </head>
 <body>
 
 <div id="hud">
-    <div class="score-box">🍎 Pontos: <span id="score">0</span></div>
-    <div class="score-box">🏆 Recorde: <span id="highScore">0</span></div>
+    <div>Placar: <span id="score" class="score-val">0</span></div>
+    <div>Recorde: <span id="highScore" class="high-val">0</span></div>
 </div>
 
-<canvas id="gameCanvas"></canvas>
-
-<div id="gameOverModal">
-    <h1>FIM DE JOGO</h1>
-    <p>Você colidiu com seu próprio corpo!<br>Pontuação Final: <strong id="finalScore">0</strong></p>
-    <button id="restartBtn" onclick="resetGame()">Jogar Novamente</button>
+<div id="game-container">
+    <canvas id="gameCanvas" width="650" height="450"></canvas>
+    <div id="overlay">
+        <h1>FIM DE JOGO</h1>
+        <p>Você coletou <span id="finalScore" style="color:#38bdf8; font-weight:bold;">0</span> frutas cósmicas!</p>
+        <button id="restart-btn">Reiniciar Missão</button>
+    </div>
 </div>
 
 <script>
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const scoreEl = document.getElementById('score');
-    const highScoreEl = document.getElementById('highScore');
-    const finalScoreEl = document.getElementById('finalScore');
-    const gameOverModal = document.getElementById('gameOverModal');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const highScoreEl = document.getElementById('highScore');
+const overlay = document.getElementById('overlay');
+const finalScoreEl = document.getElementById('finalScore');
+const restartBtn = document.getElementById('restart-btn');
 
-    // Tamanho responsivo da tela do jogo
-    let width = Math.min(window.innerWidth - 20, 1100);
-    let height = Math.min(window.innerHeight - 20, 720);
-    canvas.width = width;
-    canvas.height = height;
+// Armazenamento (Recorde via localStorage)
+let highScore = parseInt(localStorage.getItem('galacticSnakeHighScore')) || 0;
+highScoreEl.innerText = highScore;
 
-    // Memória e Armazenamento (Recorde salvo no navegador)
-    let highScore = localStorage.getItem('cosmicSnakeHighScore') || 0;
-    highScoreEl.innerText = highScore;
+// Configurações e Estado (Memória)
+const FRUITS = ['🍎', '🍓', '🍇', '🍉', '🍒', '🍍', '🥝', '🍑', '🥭', '🍌'];
+let score = 0;
+let gameOver = false;
+let speed = 2.0; // Velocidade inicial pequena
+let targetAngle = 0;
+let currentAngle = 0;
+let snake = [];
+let snakeLength = 15; // Tamanho inicial em segmentos
+let segmentSpacing = 5;
+let headRadius = 9;
+let portalCooldown = 0;
+let time = 0;
 
-    // Configuração das Estrelas (Fundo de Galáxia)
-    const stars = [];
-    for (let i = 0; i < 160; i++) {
-        stars.push({
-            x: Math.random() * width,
-            y: Math.random() * height,
-            radius: Math.random() * 1.8 + 0.3,
-            alpha: Math.random(),
-            speed: Math.random() * 0.02 + 0.005
-        });
-    }
+// Posição do mouse / touch
+let pointer = { x: canvas.width / 2 + 100, y: canvas.height / 2, active: false };
 
-    // Frutas Variadas
-    const fruitTypes = [
-        { emoji: '🍎', color: '#ff4d4d' },
-        { emoji: '🍇', color: '#b84dff' },
-        { emoji: '🍊', color: '#ff944d' },
-        { emoji: '🍓', color: '#ff3385' },
-        { emoji: '🥝', color: '#80ff4d' },
-        { emoji: '🍒', color: '#ff1a53' },
-        { emoji: '🍍', color: '#ffd11a' }
-    ];
+// Buracos Negros (Portais interligados)
+const portals = [
+    { x: 110, y: 120, radius: 26, color: '#a855f7' },
+    { x: canvas.width - 110, y: canvas.height - 120, radius: 26, color: '#38bdf8' }
+];
 
-    // Variáveis do Jogo
-    let snake = [];
-    let targetX = width / 2;
-    let targetY = height / 2;
-    let speed = 2.0; // Velocidade inicial pequena
-    let angle = 0;
-    let score = 0;
-    let targetLength = 14;
-    let fruits = [];
-    let isGameOver = false;
-    let portalCooldown = 0;
-    let blackHoleAngle = 0;
+// Estrelas do fundo de galáxia
+const stars = Array.from({ length: 120 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 1.8 + 0.3,
+    alpha: Math.random(),
+    speed: Math.random() * 0.02 + 0.005
+}));
 
-    // Definição dos dois Buracos Negros (Portais interligados)
-    const blackHoles = [
-        { x: width * 0.18, y: height * 0.32, radius: 34, color1: '#8a2be2', color2: '#00f2ff' },
-        { x: width * 0.82, y: height * 0.68, radius: 34, color1: '#00f2ff', color2: '#ff007f' }
-    ];
+// Nebulosas fixas para dar profundidade
+const nebulae = [
+    { x: 180, y: 300, r: 220, color: 'rgba(88, 28, 135, 0.25)' },
+    { x: 500, y: 130, r: 250, color: 'rgba(14, 116, 144, 0.22)' },
+    { x: 350, y: 240, r: 200, color: 'rgba(190, 24, 93, 0.15)' }
+];
 
-    function initGame() {
-        snake = [];
-        const startX = width / 2;
-        const startY = height / 2;
-        targetLength = 16;
-        for (let i = 0; i < targetLength; i++) {
-            snake.push({ x: startX - i * 4, y: startY });
-        }
-        targetX = startX + 100;
-        targetY = startY;
-        angle = 0;
-        speed = 2.0; // Velocidade inicial baixa
-        score = 0;
-        isGameOver = false;
-        portalCooldown = 0;
-        scoreEl.innerText = score;
-        gameOverModal.style.display = 'none';
+let fruit = { x: 0, y: 0, emoji: '🍎', pulse: 0 };
 
-        fruits = [];
-        for (let i = 0; i < 4; i++) {
-            spawnFruit();
-        }
-    }
-
-    function spawnFruit() {
-        const margin = 50;
-        let fx, fy, tooClose;
-        do {
-            tooClose = false;
-            fx = margin + Math.random() * (width - margin * 2);
-            fy = margin + Math.random() * (height - margin * 2);
-            // Evita nascer dentro dos buracos negros
-            for (const bh of blackHoles) {
-                if (Math.hypot(fx - bh.x, fy - bh.y) < bh.radius + 35) {
-                    tooClose = true;
-                }
+function spawnFruit() {
+    let valid = false;
+    while (!valid) {
+        fruit.x = 40 + Math.random() * (canvas.width - 80);
+        fruit.y = 40 + Math.random() * (canvas.height - 80);
+        valid = true;
+        // Evita nascer em cima dos buracos negros
+        for (let p of portals) {
+            if (Math.hypot(fruit.x - p.x, fruit.y - p.y) < p.radius + 35) {
+                valid = false;
             }
-        } while (tooClose);
+        }
+    }
+    fruit.emoji = FRUITS[Math.floor(Math.random() * FRUITS.length)];
+}
 
-        const type = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
-        fruits.push({
-            x: fx,
-            y: fy,
-            emoji: type.emoji,
-            color: type.color,
-            radius: 14,
-            pulse: Math.random() * Math.PI * 2
-        });
+function initGame() {
+    score = 0;
+    speed = 2.0;
+    snakeLength = 18;
+    gameOver = false;
+    portalCooldown = 0;
+    currentAngle = 0;
+    targetAngle = 0;
+    scoreEl.innerText = score;
+    overlay.style.display = 'none';
+
+    snake = [];
+    const startX = canvas.width / 2;
+    const startY = canvas.height / 2;
+    for (let i = 0; i < snakeLength * segmentSpacing; i++) {
+        snake.push({ x: startX - i, y: startY });
+    }
+    pointer.x = startX + 100;
+    pointer.y = startY;
+    spawnFruit();
+}
+
+// Entradas: Mouse e Touch Screen
+function updatePointer(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    pointer.x = (clientX - rect.left) * scaleX;
+    pointer.y = (clientY - rect.top) * scaleY;
+    pointer.active = true;
+}
+
+canvas.addEventListener('mousemove', (e) => updatePointer(e.clientX, e.clientY));
+canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+
+restartBtn.addEventListener('click', initGame);
+
+// Renderização da Galáxia
+function drawBackground() {
+    ctx.fillStyle = '#030014';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Nebulosas
+    for (let n of nebulae) {
+        const grad = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.r);
+        grad.addColorStop(0, n.color);
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // Entradas: Mouse (Desktop)
-    canvas.addEventListener('mousemove', (e) => {
-        const rect = canvas.getBoundingClientRect();
-        targetX = e.clientX - rect.left;
-        targetY = e.clientY - rect.top;
+    // Estrelas cintilantes
+    for (let s of stars) {
+        s.alpha += s.speed;
+        const opacity = 0.3 + Math.abs(Math.sin(s.alpha)) * 0.7;
+        ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// Renderização dos Buracos Negros (Portais)
+function drawPortals() {
+    portals.forEach((p, idx) => {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(time * (idx === 0 ? 1.5 : -1.5));
+
+        // Disco de acreção luminoso
+        const grad = ctx.createRadialGradient(0, 0, p.radius * 0.4, 0, 0, p.radius * 1.6);
+        grad.addColorStop(0, '#000000');
+        grad.addColorStop(0.55, p.color);
+        grad.addColorStop(0.8, 'rgba(255, 255, 255, 0.3)');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Arcos de energia girando
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 0.6;
+        for (let i = 0; i < 3; i++) {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius * 0.9 + i * 4, i * 2, i * 2 + 1.2);
+            ctx.stroke();
+        }
+
+        // Horizonte de eventos (Centro negro)
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
     });
+}
 
-    // Entradas: Touch (Mobile)
-    function handleTouch(e) {
-        e.preventDefault();
-        if (e.touches.length > 0) {
-            const rect = canvas.getBoundingClientRect();
-            targetX = e.touches[0].clientX - rect.left;
-            targetY = e.touches[0].clientY - rect.top;
-        }
-    }
-    canvas.addEventListener('touchstart', handleTouch, { passive: false });
-    canvas.addEventListener('touchmove', handleTouch, { passive: false });
+// Processo principal do jogo
+function update() {
+    if (gameOver) return;
+    time += 0.03;
+    if (portalCooldown > 0) portalCooldown--;
 
-    function drawGalaxyBackground() {
-        // Gradiente espacial profundo
-        const bgGrad = ctx.createRadialGradient(
-            width / 2, height / 2, 50,
-            width / 2, height / 2, Math.max(width, height) * 0.75
-        );
-        bgGrad.addColorStop(0, '#120b2e');
-        bgGrad.addColorStop(0.45, '#08051a');
-        bgGrad.addColorStop(1, '#020208');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, width, height);
+    let head = { x: snake[0].x, y: snake[0].y };
 
-        // Nebulosas suaves
-        const neb1 = ctx.createRadialGradient(width * 0.25, height * 0.7, 10, width * 0.25, height * 0.7, 260);
-        neb1.addColorStop(0, 'rgba(138, 43, 226, 0.12)');
-        neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = neb1;
-        ctx.fillRect(0, 0, width, height);
-
-        const neb2 = ctx.createRadialGradient(width * 0.75, height * 0.25, 10, width * 0.75, height * 0.25, 260);
-        neb2.addColorStop(0, 'rgba(0, 242, 255, 0.09)');
-        neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = neb2;
-        ctx.fillRect(0, 0, width, height);
-
-        // Estrelas cintilantes
-        for (const s of stars) {
-            s.alpha += s.speed;
-            const opacity = (Math.sin(s.alpha) + 1) / 2 * 0.8 + 0.2;
-            ctx.beginPath();
-            ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
-            ctx.fill();
-        }
+    // Calcula ângulo em direção ao mouse/touch
+    const dx = pointer.x - head.x;
+    const dy = pointer.y - head.y;
+    if (Math.hypot(dx, dy) > 8) {
+        targetAngle = Math.atan2(dy, dx);
+        let diff = targetAngle - currentAngle;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        currentAngle += diff * 0.16; // Curva suave
     }
 
-    function drawBlackHoles() {
-        blackHoleAngle += 0.04;
-        blackHoles.forEach((bh) => {
-            ctx.save();
-            ctx.translate(bh.x, bh.y);
+    head.x += Math.cos(currentAngle) * speed;
+    head.y += Math.sin(currentAngle) * speed;
 
-            // Disco de acreção brilhante
-            const aura = ctx.createRadialGradient(0, 0, bh.radius * 0.4, 0, 0, bh.radius * 1.65);
-            aura.addColorStop(0, '#000000');
-            aura.addColorStop(0.55, bh.color1);
-            aura.addColorStop(0.8, bh.color2);
-            aura.addColorStop(1, 'rgba(0,0,0,0)');
+    // Atravessar bordas da tela (sem obstáculos)
+    if (head.x < 0) head.x = canvas.width;
+    if (head.x > canvas.width) head.x = 0;
+    if (head.y < 0) head.y = canvas.height;
+    if (head.y > canvas.height) head.y = 0;
 
-            ctx.beginPath();
-            ctx.arc(0, 0, bh.radius * 1.65, 0, Math.PI * 2);
-            ctx.fillStyle = aura;
-            ctx.fill();
-
-            // Espiral rotativa de energia
-            ctx.rotate(blackHoleAngle);
-            for (let i = 0; i < 4; i++) {
-                ctx.rotate(Math.PI / 2);
-                ctx.beginPath();
-                ctx.arc(10, 0, bh.radius * 0.85, 0, Math.PI * 0.7);
-                ctx.strokeStyle = i % 2 === 0 ? bh.color2 : '#ffffff';
-                ctx.lineWidth = 2.5;
-                ctx.stroke();
-            }
-
-            // Horizonte de eventos (núcleo totalmente negro)
-            ctx.beginPath();
-            ctx.arc(0, 0, bh.radius * 0.58, 0, Math.PI * 2);
-            ctx.fillStyle = '#000000';
-            ctx.fill();
-
-            ctx.restore();
-        });
-    }
-
-    function drawFruits() {
-        fruits.forEach(f => {
-            f.pulse += 0.07;
-            const scale = 1 + Math.sin(f.pulse) * 0.12;
-            ctx.save();
-            ctx.translate(f.x, f.y);
-            ctx.scale(scale, scale);
-
-            // Brilho ao redor da fruta
-            ctx.shadowColor = f.color;
-            ctx.shadowBlur = 15;
-            ctx.font = '24px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(f.emoji, 0, 1);
-
-            ctx.restore();
-        });
-    }
-
-    function drawSnake() {
-        for (let i = snake.length - 1; i >= 0; i--) {
-            const seg = snake[i];
-            const isHead = (i === 0);
-            const ratio = 1 - i / snake.length;
-            const radius = isHead ? 11 : Math.max(4, 10 * ratio);
-
-            ctx.beginPath();
-            ctx.arc(seg.x, seg.y, radius, 0, Math.PI * 2);
-
-            if (isHead) {
-                ctx.fillStyle = '#00f2ff';
-                ctx.shadowColor = '#00f2ff';
-                ctx.shadowBlur = 15;
-            } else {
-                const hue = (180 + i * 2.5) % 360;
-                ctx.fillStyle = `hsl(${hue}, 90%, 60%)`;
-                ctx.shadowBlur = 0;
-            }
-            ctx.fill();
-
-            // Olhos na cabeça
-            if (isHead) {
-                ctx.shadowBlur = 0;
-                const eyeOffset = 5;
-                const ex1 = seg.x + Math.cos(angle - 0.6) * eyeOffset;
-                const ey1 = seg.y + Math.sin(angle - 0.6) * eyeOffset;
-                const ex2 = seg.x + Math.cos(angle + 0.6) * eyeOffset;
-                const ey2 = seg.y + Math.sin(angle + 0.6) * eyeOffset;
-
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath(); ctx.arc(ex1, ey1, 2.5, 0, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.arc(ex2, ey2, 2.5, 0, Math.PI * 2); ctx.fill();
-
-                ctx.fillStyle = '#000000';
-                ctx.beginPath(); ctx.arc(ex1, ey1, 1.2, 0, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.arc(ex2, ey2, 1.2, 0, Math.PI * 2); ctx.fill();
+    // Teletransporte pelos Buracos Negros
+    if (portalCooldown === 0) {
+        for (let i = 0; i < portals.length; i++) {
+            const p = portals[i];
+            if (Math.hypot(head.x - p.x, head.y - p.y) < p.radius * 0.75) {
+                const targetPortal = portals[(i + 1) % portals.length];
+                head.x = targetPortal.x + Math.cos(currentAngle) * (targetPortal.radius + 10);
+                head.y = targetPortal.y + Math.sin(currentAngle) * (targetPortal.radius + 10);
+                portalCooldown = 35; // Evita loop infinito no portal
+                break;
             }
         }
     }
 
-    function update() {
-        if (isGameOver) return;
-
-        if (portalCooldown > 0) portalCooldown--;
-
-        const head = snake[0];
-        const dx = targetX - head.x;
-        const dy = targetY - head.y;
-        const distToTarget = Math.hypot(dx, dy);
-
-        // Atualiza ângulo suavemente em direção ao mouse/touch
-        if (distToTarget > 6) {
-            const desiredAngle = Math.atan2(dy, dx);
-            let diff = desiredAngle - angle;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            angle += diff * 0.14;
-        }
-
-        let newX = head.x + Math.cos(angle) * speed;
-        let newY = head.y + Math.sin(angle) * speed;
-
-        // Tela aberta sem obstáculos (atravessa bordas voltando do outro lado)
-        if (newX < 0) newX = width;
-        if (newX > width) newX = 0;
-        if (newY < 0) newY = height;
-        if (newY > height) newY = 0;
-
-        // Teletransporte entre os dois Buracos Negros
-        if (portalCooldown === 0) {
-            for (let i = 0; i < blackHoles.length; i++) {
-                const bh = blackHoles[i];
-                if (Math.hypot(newX - bh.x, newY - bh.y) < bh.radius * 0.85) {
-                    const other = blackHoles[(i + 1) % 2];
-                    newX = other.x + Math.cos(angle) * (other.radius + 14);
-                    newY = other.y + Math.sin(angle) * (other.radius + 14);
-                    portalCooldown = 35; // Impede loop imediato
-                    break;
-                }
-            }
-        }
-
-        // Adiciona nova cabeça
-        snake.unshift({ x: newX, y: newY });
-
-        // Verifica se comeu alguma fruta
-        for (let i = fruits.length - 1; i >= 0; i--) {
-            const f = fruits[i];
-            if (Math.hypot(newX - f.x, newY - f.y) < f.radius + 10) {
-                fruits.splice(i, 1);
-                spawnFruit();
-                score += 1; // Cada fruta equivale a 1 ponto
-                targetLength += 8; // Aumenta tamanho
-                speed = Math.min(7.5, speed + 0.16); // Aumenta velocidade gradualmente
-                scoreEl.innerText = score;
-
-                if (score > highScore) {
-                    highScore = score;
-                    highScoreEl.innerText = highScore;
-                    localStorage.setItem('cosmicSnakeHighScore', highScore);
-                }
-            }
-        }
-
-        // Mantém o tamanho exato da cobra
-        while (snake.length > targetLength) {
-            snake.pop();
-        }
-
-        // Verifica colisão com o próprio corpo (ignora o pescoço logo atrás da cabeça)
-        if (snake.length > 22) {
-            for (let i = 18; i < snake.length; i++) {
-                const seg = snake[i];
-                // Só checa colisão se o segmento não acabou de cruzar a borda ou portal
-                const dist = Math.hypot(newX - seg.x, newY - seg.y);
-                if (dist < 7.5) {
-                    triggerGameOver();
-                    break;
-                }
-            }
-        }
+    // Atualiza memória do corpo
+    snake.unshift(head);
+    const maxHistory = Math.floor(snakeLength * segmentSpacing);
+    while (snake.length > maxHistory) {
+        snake.pop();
     }
 
-    function triggerGameOver() {
-        isGameOver = true;
-        finalScoreEl.innerText = score;
-        gameOverModal.style.display = 'block';
+    // Colisão com a fruta
+    if (Math.hypot(head.x - fruit.x, head.y - fruit.y) < headRadius + 15) {
+        score += 1;
+        scoreEl.innerText = score;
+        if (score > highScore) {
+            highScore = score;
+            highScoreEl.innerText = highScore;
+            localStorage.setItem('galacticSnakeHighScore', highScore);
+        }
+        snakeLength += 4; // Aumenta tamanho
+        speed = Math.min(speed + 0.14, 7.5); // Aumenta velocidade gradualmente
+        spawnFruit();
     }
 
-    function resetGame() {
-        initGame();
+    // Colisão com ela mesma (Game Over)
+    for (let i = 30; i < snake.length; i += 3) {
+        const seg = snake[i];
+        // Ignora teleporte de borda/portal para não dar falso positivo
+        if (Math.hypot(head.x - seg.x, head.y - seg.y) < headRadius * 1.1) {
+            triggerGameOver();
+            break;
+        }
+    }
+}
+
+function triggerGameOver() {
+    gameOver = true;
+    finalScoreEl.innerText = score;
+    overlay.style.display = 'flex';
+}
+
+// Saída gráfica: Fruta e Cobrinha
+function draw() {
+    drawBackground();
+    drawPortals();
+
+    // Desenha fruta com brilho
+    fruit.pulse += 0.08;
+    const fScale = 1 + Math.sin(fruit.pulse) * 0.12;
+    ctx.save();
+    ctx.translate(fruit.x, fruit.y);
+    ctx.scale(fScale, fScale);
+    ctx.font = '24px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 15;
+    ctx.fillText(fruit.emoji, 0, 0);
+    ctx.restore();
+
+    // Desenha o corpo da cobrinha (da cauda para a cabeça)
+    for (let i = snake.length - 1; i >= 0; i -= 3) {
+        const seg = snake[i];
+        // Evita desenhar segmentos esticados na hora do portal
+        if (i > 0 && Math.hypot(seg.x - snake[i - 1].x, seg.y - snake[i - 1].y) > 40) {
+            continue;
+        }
+        const ratio = i / snake.length;
+        const radius = headRadius * (1 - ratio * 0.45);
+        const hue = 190 + ratio * 110; // Gradiente ciano -> roxo neon
+        ctx.fillStyle = `hsl(${hue}, 90%, 60%)`;
+        ctx.beginPath();
+        ctx.arc(seg.x, seg.y, radius, 0, Math.PI * 2);
+        ctx.fill();
     }
 
-    function loop() {
-        drawGalaxyBackground();
-        drawBlackHoles();
-        drawFruits();
-        update();
-        drawSnake();
-        requestAnimationFrame(loop);
-    }
+    // Olhos na cabeça da cobrinha
+    const head = snake[0];
+    ctx.save();
+    ctx.translate(head.x, head.y);
+    ctx.rotate(currentAngle);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(4, -3.5, 2.6, 0, Math.PI * 2);
+    ctx.arc(4, 3.5, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(5, -3.5, 1.3, 0, Math.PI * 2);
+    ctx.arc(5, 3.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
 
-    // Inicia o jogo
-    initGame();
-    loop();
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+initGame();
+loop();
 </script>
 </body>
 </html>
 """
 
-# Renderiza o jogo na tela do Streamlit
-components.html(game_code, height=740, scrolling=False)
+# Renderiza o jogo no Streamlit
+components.html(game_html, height=540, scrolling=False)
