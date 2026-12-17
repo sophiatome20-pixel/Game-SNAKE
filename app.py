@@ -3,7 +3,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 st.set_page_config(
-    page_title="COSMIC SNAKE",
+    page_title="Cosmic Snake 3D",
     page_icon="🌌",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -11,236 +11,209 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    html, body, [data-testid="stAppViewContainer"] {
-        background: #030511;
+    .stApp {
+        background: #030611;
+        color: white;
     }
-
-    [data-testid="stHeader"],
-    [data-testid="stToolbar"],
-    footer,
-    #MainMenu {
+    header, footer, #MainMenu {
         visibility: hidden;
     }
-
     .block-container {
-        padding: 0 !important;
-        max-width: 100% !important;
-    }
-
-    iframe {
-        border: none !important;
+        padding: 1rem 1rem 0 1rem;
+        max-width: 1500px;
     }
 </style>
 """, unsafe_allow_html=True)
 
+st.markdown("""
+<div style="text-align:center; padding:8px 0 12px 0;">
+    <h1 style="
+        color:#70eaff;
+        font-size:38px;
+        letter-spacing:7px;
+        text-shadow:0 0 15px #00bfff, 0 0 35px #713cff;
+        margin-bottom:0;">
+        COSMIC SNAKE
+    </h1>
+    <p style="
+        color:#a5b5d8;
+        letter-spacing:4px;
+        font-size:12px;">
+        SPACE SURVIVAL • 3D GALAXY EDITION
+    </p>
+</div>
+""", unsafe_allow_html=True)
 
-game_html = r"""
+game = r"""
 <!DOCTYPE html>
-<html lang="pt-br">
+<html>
 <head>
-<meta charset="UTF-8">
 <meta name="viewport"
 content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
 <style>
 * {
-    margin: 0;
-    padding: 0;
     box-sizing: border-box;
 }
 
 body {
-    background: #02040e;
-    color: white;
-    font-family: Arial, sans-serif;
+    margin: 0;
     overflow: hidden;
-    user-select: none;
-    -webkit-user-select: none;
+    background: #02040c;
+    font-family: Arial, sans-serif;
+    color: white;
+    touch-action: none;
 }
 
-#game-container {
+#container {
     width: 100%;
-    height: 100vh;
-    min-height: 500px;
     position: relative;
-    overflow: hidden;
-    background:
-        radial-gradient(ellipse at 50% 50%,
-        #101536 0%, #070b20 45%, #02040e 100%);
 }
 
 canvas {
-    position: absolute;
-    inset: 0;
     width: 100%;
-    height: 100%;
+    height: 650px;
+    display: block;
+    border: 1px solid rgba(64, 218, 255, 0.45);
+    border-radius: 14px;
+    box-shadow:
+        0 0 20px rgba(0, 190, 255, .16),
+        inset 0 0 30px rgba(0, 100, 255, .1);
+    background: #020611;
     touch-action: none;
 }
 
 #hud {
     position: absolute;
-    top: 18px;
-    left: 20px;
-    right: 20px;
+    top: 15px;
+    left: 15px;
+    right: 15px;
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    z-index: 5;
     pointer-events: none;
+    z-index: 2;
+    gap: 8px;
 }
 
-.hud-card {
-    background: rgba(9, 16, 42, 0.78);
-    border: 1px solid rgba(83, 208, 255, .35);
-    border-radius: 12px;
-    padding: 10px 18px;
-    box-shadow: 0 0 20px rgba(0, 180, 255, .12);
-    backdrop-filter: blur(12px);
+.panel {
+    background: rgba(3, 12, 32, .78);
+    border: 1px solid rgba(67, 215, 255, .4);
+    border-radius: 10px;
+    padding: 10px 16px;
+    box-shadow: 0 0 12px rgba(0, 180, 255, .12);
+    backdrop-filter: blur(8px);
 }
 
-.hud-label {
+.panel small {
+    color: #86b7dc;
     font-size: 10px;
-    color: #80cfff;
     letter-spacing: 2px;
 }
 
-.hud-value {
-    font-size: 24px;
-    font-weight: bold;
-    color: white;
-    text-shadow: 0 0 12px #00c8ff;
-}
-
-#title {
-    position: absolute;
-    top: 20%;
-    width: 100%;
-    text-align: center;
-    z-index: 4;
-    pointer-events: none;
-}
-
-#title h1 {
-    font-size: clamp(30px, 6vw, 58px);
-    letter-spacing: 8px;
-    color: #e7f8ff;
-    text-shadow:
-        0 0 10px #00c8ff,
-        0 0 30px #286eff,
-        0 0 60px #7a35ff;
-}
-
-#title p {
-    margin-top: 12px;
-    color: #8abbdc;
-    letter-spacing: 3px;
-    font-size: 12px;
+.panel strong {
+    display: block;
+    color: #6cecff;
+    font-size: 23px;
+    margin-top: 3px;
 }
 
 #overlay {
     position: absolute;
     inset: 0;
-    z-index: 10;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(1, 3, 15, .65);
-    backdrop-filter: blur(7px);
-}
-
-#panel {
-    width: min(90%, 420px);
+    background: rgba(0, 3, 15, .78);
+    z-index: 5;
+    border-radius: 14px;
     text-align: center;
-    padding: 35px 25px;
-    background: linear-gradient(
-        145deg,
-        rgba(18, 32, 76, .96),
-        rgba(8, 10, 31, .98)
-    );
-    border: 1px solid rgba(69, 205, 255, .55);
-    border-radius: 22px;
-    box-shadow:
-        0 0 40px rgba(0, 183, 255, .2),
-        inset 0 0 30px rgba(77, 92, 255, .08);
+    padding: 20px;
 }
 
-#panel h2 {
-    font-size: 30px;
+#overlayContent {
+    background: rgba(5, 15, 40, .94);
+    border: 1px solid #36d9ff;
+    box-shadow: 0 0 35px rgba(0, 190, 255, .3);
+    border-radius: 18px;
+    padding: 30px 35px;
+    max-width: 390px;
+    width: 100%;
+}
+
+#overlay h2 {
+    color: #73eaff;
     letter-spacing: 4px;
-    color: #bdefff;
-    text-shadow: 0 0 20px #00aaff;
+    text-shadow: 0 0 15px #00c8ff;
+    font-size: 27px;
 }
 
-#panel p {
-    color: #a4b8d7;
-    margin: 20px 0;
-    line-height: 1.7;
+#overlay p {
+    color: #b4c7e8;
+    line-height: 1.6;
     font-size: 14px;
 }
 
-button {
-    background: linear-gradient(90deg, #087fff, #8a3dff);
+#startButton {
+    background: linear-gradient(135deg, #00aaff, #743cff);
+    border: none;
+    padding: 14px 32px;
     color: white;
-    border: 1px solid #78dfff;
-    border-radius: 10px;
-    padding: 14px 30px;
     font-size: 14px;
     font-weight: bold;
     letter-spacing: 2px;
+    border-radius: 8px;
     cursor: pointer;
-    box-shadow: 0 0 25px rgba(0, 155, 255, .4);
+    box-shadow: 0 0 20px rgba(0, 180, 255, .4);
 }
 
-button:hover {
+#startButton:hover {
     filter: brightness(1.25);
-    transform: scale(1.04);
+}
+
+#bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 5px;
+    color: #9cb5d7;
+    font-size: 11px;
 }
 
 #bonus {
-    position: absolute;
-    top: 100px;
-    width: 100%;
-    text-align: center;
-    color: #b9eaff;
-    font-size: 13px;
-    letter-spacing: 2px;
-    text-shadow: 0 0 15px #00caff;
-    z-index: 6;
-    pointer-events: none;
+    color: #e5aaff;
+    font-weight: bold;
 }
 
-#mobile-hint {
-    position: absolute;
-    bottom: 17px;
-    width: 100%;
-    text-align: center;
-    font-size: 11px;
-    letter-spacing: 1px;
-    color: rgba(150, 200, 255, .55);
-    pointer-events: none;
-}
-
-@media (max-width: 600px) {
-    #hud {
-        top: 10px;
-        left: 10px;
-        right: 10px;
+@media(max-width:600px) {
+    canvas {
+        height: 570px;
     }
 
-    .hud-card {
-        padding: 7px 11px;
+    .panel {
+        padding: 7px 9px;
     }
 
-    .hud-value {
-        font-size: 18px;
+    .panel strong {
+        font-size: 17px;
     }
 
-    .hud-label {
+    .panel small {
         font-size: 8px;
     }
 
-    #title {
-        top: 25%;
+    #hud {
+        top: 9px;
+        left: 8px;
+        right: 8px;
+    }
+
+    #bottom {
+        font-size: 9px;
+    }
+
+    #overlayContent {
+        padding: 23px 15px;
     }
 }
 </style>
@@ -248,51 +221,46 @@ button:hover {
 
 <body>
 
-<div id="game-container">
+<div id="container">
 
     <canvas id="game"></canvas>
 
     <div id="hud">
-        <div class="hud-card">
-            <div class="hud-label">PONTUAÇÃO</div>
-            <div class="hud-value" id="score">0000</div>
+        <div class="panel">
+            <small>PONTUAÇÃO</small>
+            <strong id="score">0</strong>
         </div>
 
-        <div class="hud-card">
-            <div class="hud-label">NÍVEL</div>
-            <div class="hud-value" id="level">01</div>
+        <div class="panel">
+            <small>COMPRIMENTO</small>
+            <strong id="length">5</strong>
         </div>
 
-        <div class="hud-card">
-            <div class="hud-label">RECORDE</div>
-            <div class="hud-value" id="record">0000</div>
+        <div class="panel">
+            <small>NÍVEL</small>
+            <strong id="level">1</strong>
         </div>
-    </div>
-
-    <div id="bonus"></div>
-
-    <div id="title">
-        <h1>COSMIC SNAKE</h1>
-        <p>EXPLORE O UNIVERSO. SOBREVIVA.</p>
     </div>
 
     <div id="overlay">
-        <div id="panel">
-            <h2 id="panel-title">COSMIC SNAKE</h2>
-            <p id="panel-text">
-                Prepare-se para explorar o universo.<br>
-                Colete energia, cresça e sobreviva.<br><br>
-                Mouse: movimente o ponteiro para direcionar.<br>
-                Celular: deslize o dedo pela tela.
+        <div id="overlayContent">
+            <h2 id="overlayTitle">COSMIC SNAKE</h2>
+            <p id="overlayText">
+                Explore o universo, colete energia e sobreviva
+                aos perigos do espaço.<br><br>
+                Utilize o mouse ou toque na tela para direcionar
+                sua cobrinha.
             </p>
-            <button id="start-button">INICIAR MISSÃO</button>
+            <button id="startButton">INICIAR JOGO</button>
         </div>
     </div>
 
-    <div id="mobile-hint">
-        MOUSE / TOUCH PARA DIRECIONAR
-    </div>
+</div>
 
+<div id="bottom">
+    <span>◉ MOUSE / TOUCH: DIRECIONAR</span>
+    <span id="bonus">SISTEMA NORMAL</span>
+    <span>SPACE SURVIVAL</span>
 </div>
 
 <script>
@@ -300,96 +268,66 @@ const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
 const scoreElement = document.getElementById("score");
+const lengthElement = document.getElementById("length");
 const levelElement = document.getElementById("level");
-const recordElement = document.getElementById("record");
-const overlay = document.getElementById("overlay");
 const bonusElement = document.getElementById("bonus");
 
-let W, H;
+const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayText = document.getElementById("overlayText");
+const startButton = document.getElementById("startButton");
+
+let W, H, dpr;
 let running = false;
 let gameOver = false;
+let score = 0;
+let level = 1;
+let speed = 1.6;
+let frame = 0;
+let slowUntil = 0;
+let shieldUntil = 0;
+let lastTime = 0;
+let accumulator = 0;
 
 let snake = [];
 let particles = [];
 let stars = [];
-let nebula = [];
 let asteroids = [];
+let fruits = [];
 
-let food = [];
+let target = {x: 0, y: 0};
+let direction = {x: 1, y: 0};
+
 let portals = [];
+let portalCooldown = 0;
 
-let score = 0;
-let level = 1;
-let speed = 1.65;
-let direction = 0;
-let targetAngle = 0;
-let distance = 0;
-let lastTime = 0;
-let spawnTimer = 0;
-let asteroidTimer = 0;
-let bonusTime = 0;
-let bonusType = "";
-
-let pointerX = 0;
-let pointerY = 0;
-
-let record = 0;
-
-try {
-    record = Number(localStorage.getItem("cosmicRecord") || 0);
-} catch(e) {
-    record = 0;
-}
-
-recordElement.textContent = String(record).padStart(4, "0");
+const TAU = Math.PI * 2;
 
 function resize() {
     const rect = canvas.getBoundingClientRect();
-    const oldW = W || rect.width;
-    const oldH = H || rect.height;
-
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = rect.width;
     H = rect.height;
 
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
 
-    canvas.width = W * ratio;
-    canvas.height = H * ratio;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-    if (snake.length) {
-        const sx = W / oldW;
-        const sy = H / oldH;
-
-        snake.forEach(p => {
-            p.x *= sx;
-            p.y *= sy;
-        });
-
-        food.forEach(p => {
-            p.x *= sx;
-            p.y *= sy;
-        });
-
-        asteroids.forEach(p => {
-            p.x *= sx;
-            p.y *= sy;
-        });
-
-        portals.forEach(p => {
-            p.x *= sx;
-            p.y *= sy;
-        });
+    if (!snake.length) {
+        target = {x: W / 2 + 100, y: H / 2};
     }
-
-    createStars();
 }
 
 window.addEventListener("resize", resize);
+resize();
 
-function random(min, max) {
+function rand(min, max) {
     return Math.random() * (max - min) + min;
+}
+
+function distance(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
 function createStars() {
@@ -397,31 +335,12 @@ function createStars() {
 
     for (let i = 0; i < 180; i++) {
         stars.push({
-            x: random(0, W),
-            y: random(0, H),
-            r: random(.4, 2),
-            alpha: random(.15, .9),
-            phase: random(0, 6.28),
-            layer: random(.15, 1)
-        });
-    }
-
-    nebula = [];
-
-    const colors = [
-        "90,30,190",
-        "20,90,200",
-        "180,30,130",
-        "20,130,180"
-    ];
-
-    for (let i = 0; i < 12; i++) {
-        nebula.push({
-            x: random(0, W),
-            y: random(0, H),
-            r: random(80, 220),
-            color: colors[i % colors.length],
-            phase: random(0, 6.28)
+            x: Math.random() * W,
+            y: Math.random() * H,
+            size: rand(.4, 2.2),
+            alpha: rand(.2, .9),
+            layer: rand(.2, 1.5),
+            phase: rand(0, TAU)
         });
     }
 }
@@ -429,613 +348,480 @@ function createStars() {
 function createSnake() {
     snake = [];
 
-    const startX = W / 2;
-    const startY = H / 2;
+    const x = W / 2;
+    const y = H / 2;
 
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 5; i++) {
         snake.push({
-            x: startX - i * 9,
-            y: startY,
-            angle: 0
+            x: x - i * 12,
+            y: y,
+            glow: 0
         });
     }
 
-    direction = 0;
-    targetAngle = 0;
+    direction = {x: 1, y: 0};
+}
+
+function createFruit() {
+    const r = Math.random();
+
+    let type;
+
+    if (r < .65) {
+        type = "star";
+    } else if (r < .90) {
+        type = "planet";
+    } else {
+        type = "crystal";
+    }
+
+    const margin = 45;
+
+    fruits.push({
+        x: rand(margin, W - margin),
+        y: rand(margin, H - margin),
+        type: type,
+        rotation: rand(0, TAU),
+        pulse: rand(0, TAU)
+    });
 }
 
 function createPortals() {
-    portals = [];
-
-    portals.push({
-        x: W * .23,
-        y: H * .30,
-        radius: 25,
-        phase: 0
-    });
-
-    portals.push({
-        x: W * .76,
-        y: H * .70,
-        radius: 25,
-        phase: 0
-    });
-}
-
-function randomPosition() {
-    return {
-        x: random(65, W - 65),
-        y: random(80, H - 65)
-    };
-}
-
-function spawnFood() {
-    if (food.length >= 5) return;
-
-    const pos = randomPosition();
-
-    const types = [
-        {name: "star", points: 1, color: "#f8eaff", radius: 9},
-        {name: "dust", points: 1, color: "#48eaff", radius: 7},
-        {name: "moon", points: 3, color: "#b4c8ff", radius: 13},
-        {name: "planet", points: 5, color: "#d18cff", radius: 15},
-        {name: "crystal", points: 8, color: "#47fff0", radius: 12}
+    portals = [
+        {x: W * .24, y: H * .43, radius: 23, phase: 0},
+        {x: W * .76, y: H * .62, radius: 23, phase: 2}
     ];
-
-    const weights = [35, 30, 17, 12, 6];
-    let roll = Math.random() * 100;
-    let selected = 0;
-
-    for (let i = 0; i < weights.length; i++) {
-        roll -= weights[i];
-        if (roll <= 0) {
-            selected = i;
-            break;
-        }
-    }
-
-    const type = types[selected];
-
-    food.push({
-        ...pos,
-        ...type,
-        rotation: random(0, 6.28),
-        pulse: random(0, 6.28)
-    });
 }
 
-function spawnAsteroid() {
-    if (asteroids.length >= 12) return;
-
-    const pos = randomPosition();
+function createAsteroid() {
+    const margin = 65;
 
     asteroids.push({
-        ...pos,
-        radius: random(12, 22),
-        rotation: random(0, 6.28),
-        rotationSpeed: random(-.5, .5),
-        vertices: Array.from(
-            {length: 9},
-            () => random(.75, 1.25)
-        )
+        x: rand(margin, W - margin),
+        y: rand(margin, H - margin),
+        radius: rand(12, 22),
+        rotation: rand(0, TAU),
+        sides: Math.floor(rand(6, 10))
     });
 }
 
 function resetGame() {
     score = 0;
     level = 1;
-    speed = 1.65;
-    distance = 0;
+    speed = 1.6;
+    frame = 0;
+
+    slowUntil = 0;
+    shieldUntil = 0;
+    portalCooldown = 0;
 
     particles = [];
-    food = [];
     asteroids = [];
-
-    spawnTimer = 0;
-    asteroidTimer = 0;
-    bonusTime = 0;
-    bonusType = "";
+    fruits = [];
 
     createSnake();
+    createStars();
     createPortals();
 
     for (let i = 0; i < 5; i++) {
-        spawnFood();
+        createFruit();
     }
 
-    scoreElement.textContent = "0000";
-    levelElement.textContent = "01";
+    updateHUD();
 
-    gameOver = false;
     running = true;
+    gameOver = false;
+    accumulator = 0;
+    lastTime = performance.now();
 
     overlay.style.display = "none";
 
-    lastTime = performance.now();
     requestAnimationFrame(loop);
 }
 
-document.getElementById("start-button").onclick = resetGame;
+function updateHUD() {
+    scoreElement.textContent = score;
+    lengthElement.textContent = snake.length;
+    levelElement.textContent = level;
+}
 
-function setTarget(x, y) {
-    if (!running || snake.length === 0) return;
+function setTarget(e) {
+    const rect = canvas.getBoundingClientRect();
 
-    const head = snake[0];
-
-    targetAngle = Math.atan2(
-        y - head.y,
-        x - head.x
-    );
+    target.x = e.clientX - rect.left;
+    target.y = e.clientY - rect.top;
 }
 
 canvas.addEventListener("pointermove", e => {
-    const rect = canvas.getBoundingClientRect();
-
-    pointerX = e.clientX - rect.left;
-    pointerY = e.clientY - rect.top;
-
-    if (e.pointerType === "touch" || e.buttons === 1) {
-        setTarget(pointerX, pointerY);
-    } else {
-        setTarget(pointerX, pointerY);
-    }
+    setTarget(e);
 });
 
 canvas.addEventListener("pointerdown", e => {
-    const rect = canvas.getBoundingClientRect();
-
-    pointerX = e.clientX - rect.left;
-    pointerY = e.clientY - rect.top;
-
-    setTarget(pointerX, pointerY);
+    setTarget(e);
 });
-
-function angleDifference(a, b) {
-    return Math.atan2(Math.sin(b - a), Math.cos(b - a));
-}
 
 function addParticles(x, y, color, amount = 15) {
     for (let i = 0; i < amount; i++) {
-        const a = random(0, Math.PI * 2);
-        const s = random(.5, 4);
+        const angle = rand(0, TAU);
+        const force = rand(1, 4);
 
         particles.push({
             x, y,
-            vx: Math.cos(a) * s,
-            vy: Math.sin(a) * s,
+            vx: Math.cos(angle) * force,
+            vy: Math.sin(angle) * force,
             life: 1,
-            color,
-            radius: random(1, 4)
+            color: color,
+            size: rand(1, 4)
         });
     }
 }
 
-function collectFood(index) {
-    const item = food[index];
+function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
 
-    score += item.points;
+        p.x += p.vx * dt * 60;
+        p.y += p.vy * dt * 60;
+        p.life -= dt * 1.6;
 
-    addParticles(item.x, item.y, item.color, 28);
-
-    const extra = Math.ceil(item.points / 1.5);
-
-    for (let i = 0; i < extra; i++) {
-        const last = snake[snake.length - 1];
-
-        snake.push({
-            x: last.x,
-            y: last.y,
-            angle: last.angle
-        });
-    }
-
-    if (item.name === "crystal") {
-        bonusType = "slow";
-        bonusTime = 5;
-        bonusElement.textContent = "✦ CÂMERA LENTA ATIVADA ✦";
-    }
-
-    if (item.name === "planet") {
-        bonusType = "shield";
-        bonusTime = 5;
-        bonusElement.textContent = "✦ ESCUDO DE ENERGIA ATIVADO ✦";
-    }
-
-    if (item.name === "moon") {
-        bonusType = "slow";
-        bonusTime = 3;
-        bonusElement.textContent = "✦ DISTORÇÃO TEMPORAL ✦";
-    }
-
-    food.splice(index, 1);
-
-    level = Math.floor(score / 15) + 1;
-
-    speed = Math.min(1.65 + (level - 1) * .18, 4.2);
-
-    scoreElement.textContent = String(score).padStart(4, "0");
-    levelElement.textContent = String(level).padStart(2, "0");
-
-    if (score > record) {
-        record = score;
-        recordElement.textContent = String(record).padStart(4, "0");
-
-        try {
-            localStorage.setItem("cosmicRecord", record);
-        } catch(e) {}
-    }
-}
-
-function checkPortal() {
-    const head = snake[0];
-
-    for (let i = 0; i < portals.length; i++) {
-        const p = portals[i];
-
-        const dx = head.x - p.x;
-        const dy = head.y - p.y;
-
-        if (Math.hypot(dx, dy) < p.radius * .7) {
-            const other = portals[1 - i];
-
-            const offsetX = head.x - p.x;
-            const offsetY = head.y - p.y;
-
-            head.x = other.x + offsetX * 1.5;
-            head.y = other.y + offsetY * 1.5;
-
-            addParticles(p.x, p.y, "#a14cff", 30);
-            addParticles(other.x, other.y, "#26eaff", 30);
-
-            break;
+        if (p.life <= 0) {
+            particles.splice(i, 1);
         }
     }
 }
 
-function checkCollision() {
-    const head = snake[0];
-
-    if (
-        head.x < 12 ||
-        head.x > W - 12 ||
-        head.y < 12 ||
-        head.y > H - 12
-    ) {
-        return true;
-    }
-
-    for (let i = 0; i < asteroids.length; i++) {
-        const a = asteroids[i];
-
-        if (
-            Math.hypot(head.x - a.x, head.y - a.y)
-            < a.radius + 7
-        ) {
-            return true;
-        }
-    }
-
-    if (bonusType !== "shield") {
-        for (let i = 12; i < snake.length; i++) {
-            const p = snake[i];
-
-            if (
-                Math.hypot(head.x - p.x, head.y - p.y)
-                < 9
-            ) {
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
-function update(dt) {
-    const head = snake[0];
-
-    const turn = angleDifference(direction, targetAngle);
-
-    direction += Math.max(
-        -3.8 * dt,
-        Math.min(3.8 * dt, turn)
-    );
-
-    const actualSpeed =
-        bonusType === "slow" ? speed * .55 : speed;
-
-    const velocity = actualSpeed * 65 * dt;
-
-    head.x += Math.cos(direction) * velocity;
-    head.y += Math.sin(direction) * velocity;
-    head.angle = direction;
-
-    for (let i = 1; i < snake.length; i++) {
-        const p = snake[i];
-        const prev = snake[i - 1];
-
-        const dx = prev.x - p.x;
-        const dy = prev.y - p.y;
-
-        const dist = Math.hypot(dx, dy);
-
-        const desiredDistance = 8.5;
-
-        if (dist > desiredDistance) {
-            p.x += dx / dist * (dist - desiredDistance) * .8;
-            p.y += dy / dist * (dist - desiredDistance) * .8;
-        }
-
-        p.angle = Math.atan2(dy, dx);
-    }
-
-    distance += velocity;
-
-    checkPortal();
-
-    for (let i = food.length - 1; i >= 0; i--) {
-        const f = food[i];
-
-        if (
-            Math.hypot(head.x - f.x, head.y - f.y)
-            < f.radius + 10
-        ) {
-            collectFood(i);
-        }
-    }
-
-    spawnTimer += dt;
-
-    if (spawnTimer > 1.5) {
-        spawnFood();
-        spawnTimer = 0;
-    }
-
-    if (level >= 3) {
-        asteroidTimer += dt;
-
-        if (asteroidTimer > Math.max(2, 7 - level * .3)) {
-            spawnAsteroid();
-            asteroidTimer = 0;
-        }
-    }
-
-    asteroids.forEach(a => {
-        a.rotation += a.rotationSpeed * dt;
-    });
-
-    if (bonusTime > 0) {
-        bonusTime -= dt;
-
-        if (bonusTime <= 0) {
-            bonusType = "";
-            bonusElement.textContent = "";
-        }
-    }
-
-    if (checkCollision()) {
-        endGame();
-    }
-}
-
-function drawNebula(time) {
-    nebula.forEach(n => {
-        const pulse = Math.sin(time * .0002 + n.phase);
-
-        const gradient = ctx.createRadialGradient(
-            n.x + pulse * 12,
-            n.y,
-            0,
-            n.x,
-            n.y,
-            n.r
-        );
-
-        gradient.addColorStop(
-            0,
-            `rgba(${n.color},0.09)`
-        );
-
-        gradient.addColorStop(
-            1,
-            `rgba(${n.color},0)`
-        );
-
-        ctx.fillStyle = gradient;
-        ctx.fillRect(
-            n.x - n.r,
-            n.y - n.r,
-            n.r * 2,
-            n.r * 2
-        );
-    });
-}
-
-function drawStars(time) {
-    stars.forEach(s => {
-        const twinkle =
-            .5 + Math.sin(time * .002 + s.phase) * .35;
-
-        const parallax = s.layer * .3;
-
-        const x = (
-            s.x - distance * parallax * .02 + W
-        ) % W;
+function drawParticles() {
+    particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = p.color;
 
         ctx.beginPath();
-        ctx.arc(x, s.y, s.r, 0, Math.PI * 2);
-
-        ctx.fillStyle =
-            `rgba(190,225,255,${s.alpha * twinkle})`;
-
+        ctx.arc(p.x, p.y, p.size * p.life, 0, TAU);
         ctx.fill();
     });
+
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
 }
 
-function drawGrid() {
-    const grid = 45;
+function drawBackground() {
+    const gradient = ctx.createLinearGradient(0, 0, W, H);
 
-    ctx.strokeStyle = "rgba(40,145,200,.055)";
+    gradient.addColorStop(0, "#020510");
+    gradient.addColorStop(.5, "#090c27");
+    gradient.addColorStop(1, "#030617");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, W, H);
+
+    // Nebulosas coloridas
+    const nebulas = [
+        [W * .2, H * .3, 150, "rgba(98,35,180,.15)"],
+        [W * .8, H * .7, 190, "rgba(0,120,210,.13)"],
+        [W * .6, H * .2, 130, "rgba(220,40,150,.10)"]
+    ];
+
+    nebulas.forEach(n => {
+        const g = ctx.createRadialGradient(
+            n[0], n[1], 0,
+            n[0], n[1], n[2]
+        );
+
+        g.addColorStop(0, n[3]);
+        g.addColorStop(1, "transparent");
+
+        ctx.fillStyle = g;
+        ctx.fillRect(
+            n[0] - n[2],
+            n[1] - n[2],
+            n[2] * 2,
+            n[2] * 2
+        );
+    });
+
+    // Grade holográfica
+    ctx.strokeStyle = "rgba(75,190,255,.055)";
     ctx.lineWidth = 1;
 
-    ctx.beginPath();
+    const grid = 40;
 
     for (let x = 0; x < W; x += grid) {
+        ctx.beginPath();
         ctx.moveTo(x, 0);
         ctx.lineTo(x, H);
+        ctx.stroke();
     }
 
     for (let y = 0; y < H; y += grid) {
+        ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(W, y);
+        ctx.stroke();
     }
 
-    ctx.stroke();
+    // Estrelas com parallax
+    stars.forEach(s => {
+        const shiftX = Math.sin(frame * .006) * s.layer * 3;
+        const shiftY = Math.cos(frame * .004) * s.layer * 3;
+
+        const twinkle = .65 + .35 * Math.sin(frame * .04 + s.phase);
+
+        ctx.globalAlpha = s.alpha * twinkle;
+        ctx.fillStyle = "#d9f6ff";
+
+        ctx.beginPath();
+        ctx.arc(
+            (s.x + shiftX + W) % W,
+            (s.y + shiftY + H) % H,
+            s.size,
+            0,
+            TAU
+        );
+        ctx.fill();
+    });
+
+    ctx.globalAlpha = 1;
+
+    // Campo de contenção
+    const edge = 14 + Math.sin(frame * .07) * 3;
+
+    ctx.strokeStyle = "rgba(30,205,255,.25)";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#00cfff";
+    ctx.shadowBlur = 12;
+
+    ctx.strokeRect(edge, edge, W - edge * 2, H - edge * 2);
+
+    ctx.shadowBlur = 0;
 }
 
-function drawBoundary(time) {
-    const pulse = .4 + Math.sin(time * .004) * .15;
+function drawSnake() {
+    // Corpo: cauda até a cabeça
+    for (let i = snake.length - 1; i >= 0; i--) {
+        const s = snake[i];
+        const t = 1 - i / snake.length;
+
+        const radius = 7 + t * 4;
+
+        const glow = ctx.createRadialGradient(
+            s.x - 3, s.y - 4, 1,
+            s.x, s.y, radius * 1.8
+        );
+
+        glow.addColorStop(0, "#d8ffff");
+        glow.addColorStop(.25, "#31eaff");
+        glow.addColorStop(.65, "#087bbf");
+        glow.addColorStop(1, "#071a45");
+
+        ctx.save();
+
+        ctx.shadowColor = "#00cfff";
+        ctx.shadowBlur = 12 + t * 8;
+
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, radius, 0, TAU);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(180,250,255,.7)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Brilho percorrendo o corpo
+        if (s.glow > 0) {
+            ctx.globalAlpha = s.glow;
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, radius + 2, 0, TAU);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    // Cabeça
+    const head = snake[0];
 
     ctx.save();
 
-    ctx.strokeStyle = `rgba(40,190,255,${pulse})`;
-    ctx.shadowColor = "#00aaff";
-    ctx.shadowBlur = 18;
-    ctx.lineWidth = 3;
+    ctx.translate(head.x, head.y);
+    ctx.rotate(Math.atan2(direction.y, direction.x));
 
-    ctx.strokeRect(4, 4, W - 8, H - 8);
+    ctx.shadowColor = "#00eaff";
+    ctx.shadowBlur = 20;
+
+    const headGradient = ctx.createRadialGradient(
+        -4, -5, 1, 0, 0, 14
+    );
+
+    headGradient.addColorStop(0, "#ffffff");
+    headGradient.addColorStop(.3, "#8cffff");
+    headGradient.addColorStop(.7, "#00a8e0");
+    headGradient.addColorStop(1, "#071c4d");
+
+    ctx.fillStyle = headGradient;
+
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 15, 12, 0, 0, TAU);
+    ctx.fill();
+
+    // Olhos
+    ctx.fillStyle = "#ffffff";
+
+    ctx.beginPath();
+    ctx.arc(5, -5, 2.5, 0, TAU);
+    ctx.arc(5, 5, 2.5, 0, TAU);
+    ctx.fill();
+
+    ctx.fillStyle = "#00304e";
+
+    ctx.beginPath();
+    ctx.arc(6, -5, 1, 0, TAU);
+    ctx.arc(6, 5, 1, 0, TAU);
+    ctx.fill();
 
     ctx.restore();
-}
 
-function drawPortals(time) {
-    portals.forEach((p, index) => {
-        p.phase += .02;
-
+    // Escudo de invencibilidade
+    if (performance.now() < shieldUntil) {
         ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.phase);
-
-        const color = index === 0 ? "#a04cff" : "#29dfff";
-
-        for (let i = 0; i < 3; i++) {
-            ctx.beginPath();
-
-            ctx.ellipse(
-                0, 0,
-                p.radius + i * 5,
-                p.radius * .65 + i * 5,
-                0, 0, Math.PI * 2
-            );
-
-            ctx.strokeStyle = color;
-            ctx.globalAlpha = .8 - i * .2;
-            ctx.lineWidth = 2;
-            ctx.shadowColor = color;
-            ctx.shadowBlur = 20;
-            ctx.stroke();
-        }
-
-        const gradient = ctx.createRadialGradient(
-            0, 0, 2, 0, 0, p.radius
-        );
-
-        gradient.addColorStop(0, "#000");
-        gradient.addColorStop(.5, "#120727");
-        gradient.addColorStop(1, color);
-
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = gradient;
+        ctx.strokeStyle = "rgba(180,100,255,.8)";
+        ctx.lineWidth = 2;
+        ctx.shadowColor = "#bb55ff";
+        ctx.shadowBlur = 20;
 
         ctx.beginPath();
-        ctx.arc(0, 0, p.radius * .7, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(head.x, head.y, 24 + Math.sin(frame * .15) * 3, 0, TAU);
+        ctx.stroke();
 
         ctx.restore();
-    });
+    }
 }
 
-function drawFood(time) {
-    food.forEach(f => {
-        f.rotation += .015;
-        f.pulse += .04;
+function drawStar(x, y, r, color) {
+    ctx.beginPath();
 
-        const pulse = Math.sin(f.pulse) * 3;
+    for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + i * Math.PI / 5;
+        const radius = i % 2 === 0 ? r : r * .42;
+
+        const px = x + Math.cos(angle) * radius;
+        const py = y + Math.sin(angle) * radius;
+
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    }
+
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+}
+
+function drawFruits() {
+    fruits.forEach(f => {
+        const pulse = Math.sin(frame * .08 + f.pulse) * 2;
 
         ctx.save();
         ctx.translate(f.x, f.y);
-        ctx.rotate(f.rotation);
+        ctx.rotate(f.rotation + frame * .012);
 
-        ctx.shadowColor = f.color;
+        if (f.type === "star") {
+            ctx.shadowColor = "#ffe58a";
+            ctx.shadowBlur = 20;
+
+            const g = ctx.createRadialGradient(-3, -3, 1, 0, 0, 13);
+
+            g.addColorStop(0, "#ffffff");
+            g.addColorStop(.4, "#fff6a0");
+            g.addColorStop(1, "#ff9900");
+
+            drawStar(0, 0, 11 + pulse, g);
+
+        } else if (f.type === "planet") {
+            ctx.shadowColor = "#b36bff";
+            ctx.shadowBlur = 22;
+
+            // Anel
+            ctx.strokeStyle = "#f2a6ff";
+            ctx.lineWidth = 3;
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 18, 7, -.3, 0, TAU);
+            ctx.stroke();
+
+            const g = ctx.createRadialGradient(-5, -6, 1, 0, 0, 13);
+
+            g.addColorStop(0, "#ffe0ff");
+            g.addColorStop(.4, "#c36aff");
+            g.addColorStop(1, "#321080");
+
+            ctx.fillStyle = g;
+
+            ctx.beginPath();
+            ctx.arc(0, 0, 10 + pulse * .3, 0, TAU);
+            ctx.fill();
+
+        } else {
+            ctx.shadowColor = "#4dffff";
+            ctx.shadowBlur = 25;
+
+            const g = ctx.createLinearGradient(-10, -12, 10, 12);
+
+            g.addColorStop(0, "#ffffff");
+            g.addColorStop(.5, "#3fffff");
+            g.addColorStop(1, "#1260ff");
+
+            ctx.fillStyle = g;
+
+            ctx.beginPath();
+            ctx.moveTo(0, -15 - pulse);
+            ctx.lineTo(11, -3);
+            ctx.lineTo(7, 11);
+            ctx.lineTo(-7, 11);
+            ctx.lineTo(-11, -3);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = "#d9ffff";
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    ctx.shadowBlur = 0;
+}
+
+function drawPortals() {
+    portals.forEach((p, index) => {
+        ctx.save();
+
+        ctx.translate(p.x, p.y);
+        ctx.rotate(frame * .025 * (index === 0 ? 1 : -1));
+
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
+
+        g.addColorStop(0, "#000000");
+        g.addColorStop(.55, "#090020");
+        g.addColorStop(.75, "#8e40ff");
+        g.addColorStop(1, "rgba(0,180,255,0)");
+
+        ctx.fillStyle = g;
+        ctx.shadowColor = "#9e46ff";
         ctx.shadowBlur = 25;
 
-        if (f.name === "star" || f.name === "dust") {
-            ctx.beginPath();
+        ctx.beginPath();
+        ctx.arc(0, 0, 29, 0, TAU);
+        ctx.fill();
 
-            for (let i = 0; i < 10; i++) {
-                const angle = i * Math.PI / 5;
-                const r = i % 2 === 0 ? f.radius + pulse : f.radius * .4;
+        ctx.strokeStyle = "#b87aff";
+        ctx.lineWidth = 2;
 
-                const x = Math.cos(angle) * r;
-                const y = Math.sin(angle) * r;
-
-                if (i === 0) ctx.moveTo(x, y);
-                else ctx.lineTo(x, y);
-            }
-
-            ctx.closePath();
-
-            ctx.fillStyle = f.color;
-            ctx.fill();
-
-        } else if (f.name === "planet" || f.name === "moon") {
-
-            const gradient = ctx.createRadialGradient(
-                -5, -5, 1, 0, 0, f.radius + pulse
-            );
-
-            gradient.addColorStop(0, "#ffffff");
-            gradient.addColorStop(.3, f.color);
-            gradient.addColorStop(1, "#25205d");
-
-            ctx.fillStyle = gradient;
-
-            ctx.beginPath();
-            ctx.arc(0, 0, f.radius + pulse, 0, Math.PI * 2);
-            ctx.fill();
-
-            if (f.name === "planet") {
-                ctx.beginPath();
-                ctx.ellipse(
-                    0, 0, f.radius * 1.7,
-                    f.radius * .5, -.3, 0, Math.PI * 2
-                );
-
-                ctx.strokeStyle = "#e3a5ff";
-                ctx.lineWidth = 3;
-                ctx.stroke();
-            }
-
-        } else if (f.name === "crystal") {
-
-            ctx.beginPath();
-            ctx.moveTo(0, -f.radius - pulse);
-            ctx.lineTo(f.radius * .65, -2);
-            ctx.lineTo(0, f.radius);
-            ctx.lineTo(-f.radius * .65, -2);
-            ctx.closePath();
-
-            const gradient = ctx.createLinearGradient(
-                -10, -10, 10, 10
-            );
-
-            gradient.addColorStop(0, "#ffffff");
-            gradient.addColorStop(.5, "#21eaff");
-            gradient.addColorStop(1, "#6a36ff");
-
-            ctx.fillStyle = gradient;
-            ctx.fill();
-        }
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 28, 12, 0, 0, TAU);
+        ctx.stroke();
 
         ctx.restore();
     });
@@ -1044,15 +830,31 @@ function drawFood(time) {
 function drawAsteroids() {
     asteroids.forEach(a => {
         ctx.save();
+
         ctx.translate(a.x, a.y);
         ctx.rotate(a.rotation);
 
+        const g = ctx.createRadialGradient(
+            -a.radius * .4,
+            -a.radius * .4,
+            1,
+            0, 0,
+            a.radius * 1.5
+        );
+
+        g.addColorStop(0, "#b5a9a0");
+        g.addColorStop(.5, "#655e68");
+        g.addColorStop(1, "#191b2b");
+
+        ctx.fillStyle = g;
+        ctx.shadowColor = "#a07c78";
+        ctx.shadowBlur = 8;
+
         ctx.beginPath();
 
-        for (let i = 0; i < a.vertices.length; i++) {
-            const angle = i / a.vertices.length * Math.PI * 2;
-
-            const r = a.radius * a.vertices[i];
+        for (let i = 0; i < a.sides; i++) {
+            const angle = i / a.sides * TAU;
+            const r = a.radius * (i % 2 ? .83 : 1.08);
 
             const x = Math.cos(angle) * r;
             const y = Math.sin(angle) * r;
@@ -1062,225 +864,295 @@ function drawAsteroids() {
         }
 
         ctx.closePath();
-
-        const gradient = ctx.createLinearGradient(
-            -a.radius, -a.radius,
-            a.radius, a.radius
-        );
-
-        gradient.addColorStop(0, "#b6a7a1");
-        gradient.addColorStop(.5, "#554a58");
-        gradient.addColorStop(1, "#191c32");
-
-        ctx.fillStyle = gradient;
         ctx.fill();
-
-        ctx.strokeStyle = "#a38da8";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#a69a9a";
         ctx.stroke();
 
         ctx.restore();
     });
 }
 
-function drawSnake(time) {
-    // Rastro luminoso do corpo
-    for (let i = snake.length - 1; i >= 0; i--) {
-        const p = snake[i];
+function eatFruit(index) {
+    const fruit = fruits[index];
+    let points = 1;
+    let color = "#ffe58a";
 
-        const ratio = i / snake.length;
+    if (fruit.type === "planet") {
+        points = 3;
+        color = "#d18aff";
 
-        const radius = 9 - ratio * 3;
+    } else if (fruit.type === "crystal") {
+        points = 5;
+        color = "#3fffff";
 
-        const color = `hsl(${190 + ratio * 90}, 95%, ${65 - ratio * 15}%)`;
-
-        ctx.save();
-
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 17;
-
-        const gradient = ctx.createRadialGradient(
-            p.x - 4, p.y - 4, 1,
-            p.x, p.y, radius
-        );
-
-        gradient.addColorStop(0, "#ffffff");
-        gradient.addColorStop(.3, color);
-        gradient.addColorStop(1, "#101a50");
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-
-        ctx.fillStyle = gradient;
-        ctx.fill();
-
-        ctx.restore();
-    }
-
-    // Cabeça
-    const head = snake[0];
-
-    ctx.save();
-    ctx.translate(head.x, head.y);
-    ctx.rotate(direction);
-
-    ctx.shadowColor = "#24eaff";
-    ctx.shadowBlur = 30;
-
-    const gradient = ctx.createLinearGradient(-10, -10, 12, 12);
-
-    gradient.addColorStop(0, "#ffffff");
-    gradient.addColorStop(.4, "#42f4ff");
-    gradient.addColorStop(1, "#2453bb");
-
-    ctx.fillStyle = gradient;
-
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 12, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Olhos
-    ctx.shadowBlur = 5;
-    ctx.fillStyle = "#fff";
-
-    ctx.beginPath();
-    ctx.arc(4, -5, 2.5, 0, Math.PI * 2);
-    ctx.arc(4, 5, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-
-    // Ondas de energia
-    if (distance % 80 < 12) {
-        const pulse = (distance % 80) / 80;
-
-        ctx.save();
-
-        snake.forEach((p, i) => {
-            if (Math.abs((i / snake.length) - pulse) < .035) {
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
-                ctx.strokeStyle = "#b9ffff";
-                ctx.lineWidth = 2;
-                ctx.shadowColor = "#00eeff";
-                ctx.shadowBlur = 15;
-                ctx.stroke();
-            }
-        });
-
-        ctx.restore();
-    }
-}
-
-function drawParticles() {
-    for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= .025;
-
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.life);
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 12;
-
-        ctx.beginPath();
-        ctx.arc(
-            p.x, p.y,
-            p.radius * p.life,
-            0, Math.PI * 2
-        );
-
-        ctx.fill();
-        ctx.restore();
-
-        if (p.life <= 0) {
-            particles.splice(i, 1);
+        if (Math.random() < .5) {
+            slowUntil = performance.now() + 5000;
+            bonusElement.textContent = "CÂMERA LENTA ATIVADA";
+        } else {
+            shieldUntil = performance.now() + 5000;
+            bonusElement.textContent = "INVENCIBILIDADE ATIVADA";
         }
     }
+
+    score += points;
+
+    // Crescimento
+    for (let i = 0; i < points * 2; i++) {
+        const tail = snake[snake.length - 1];
+
+        snake.push({
+            x: tail.x,
+            y: tail.y,
+            glow: 1
+        });
+    }
+
+    // Onda de energia
+    snake.forEach((s, i) => {
+        s.glow = 1;
+        setTimeout(() => {
+            if (snake[i]) snake[i].glow = 0;
+        }, i * 30);
+    });
+
+    addParticles(fruit.x, fruit.y, color, 25);
+
+    fruits.splice(index, 1);
+    createFruit();
+
+    // Aumenta a dificuldade
+    const newLevel = Math.floor(score / 10) + 1;
+
+    if (newLevel > level) {
+        level = newLevel;
+        speed = Math.min(4.2, speed + .3);
+        createAsteroid();
+    }
+
+    if (level >= 4 && asteroids.length < 8 && Math.random() < .2) {
+        createAsteroid();
+    }
+
+    updateHUD();
 }
 
-function draw(time) {
-    ctx.clearRect(0, 0, W, H);
+function updateSnake(dt) {
+    const head = snake[0];
 
-    drawNebula(time);
-    drawStars(time);
-    drawGrid();
-    drawPortals(time);
-    drawFood(time);
-    drawAsteroids();
-    drawSnake(time);
-    drawParticles();
-    drawBoundary(time);
+    const dx = target.x - head.x;
+    const dy = target.y - head.y;
+
+    const desiredAngle = Math.atan2(dy, dx);
+    const currentAngle = Math.atan2(direction.y, direction.x);
+
+    let difference = desiredAngle - currentAngle;
+
+    while (difference > Math.PI) difference -= TAU;
+    while (difference < -Math.PI) difference += TAU;
+
+    // Limita a velocidade de rotação
+    const turn = Math.max(
+        -.065 * dt * 60,
+        Math.min(.065 * dt * 60, difference)
+    );
+
+    const angle = currentAngle + turn;
+
+    direction.x = Math.cos(angle);
+    direction.y = Math.sin(angle);
+
+    const effectiveSpeed = performance.now() < slowUntil
+        ? speed * .55
+        : speed;
+
+    const movement = effectiveSpeed * dt * 60;
+
+    const newHead = {
+        x: head.x + direction.x * movement,
+        y: head.y + direction.y * movement,
+        glow: 0
+    };
+
+    snake.unshift(newHead);
+
+    snake.pop();
+
+    // Colisão com a própria cobrinha
+    if (performance.now() >= shieldUntil) {
+        for (let i = 12; i < snake.length; i++) {
+            if (distance(newHead, snake[i]) < 11) {
+                endGame();
+                return;
+            }
+        }
+    }
+
+    // Limites da arena
+    const margin = 16;
+
+    if (
+        newHead.x < margin ||
+        newHead.x > W - margin ||
+        newHead.y < margin ||
+        newHead.y > H - margin
+    ) {
+        if (performance.now() >= shieldUntil) {
+            endGame();
+            return;
+        } else {
+            // O escudo protege, mas não permite sair da arena.
+            newHead.x = Math.max(margin, Math.min(W - margin, newHead.x));
+            newHead.y = Math.max(margin, Math.min(H - margin, newHead.y));
+        }
+    }
+
+    // Colisão com frutas
+    for (let i = fruits.length - 1; i >= 0; i--) {
+        if (distance(newHead, fruits[i]) < 21) {
+            eatFruit(i);
+        }
+    }
+
+    // Portais
+    if (portalCooldown <= 0) {
+        for (let i = 0; i < portals.length; i++) {
+            const p = portals[i];
+
+            if (distance(newHead, p) < p.radius) {
+                const other = portals[1 - i];
+
+                newHead.x = other.x + direction.x * 35;
+                newHead.y = other.y + direction.y * 35;
+
+                portalCooldown = 60;
+
+                addParticles(p.x, p.y, "#b45cff", 20);
+                addParticles(other.x, other.y, "#40ddff", 20);
+
+                break;
+            }
+        }
+    }
+
+    if (portalCooldown > 0) {
+        portalCooldown -= dt * 60;
+    }
+
+    // Colisão com asteroides
+    if (performance.now() >= shieldUntil) {
+        for (const a of asteroids) {
+            if (distance(newHead, a) < a.radius + 8) {
+                endGame();
+                return;
+            }
+        }
+    }
+
+    // Atualiza brilho
+    snake.forEach(s => {
+        s.glow = Math.max(0, s.glow - dt * 2);
+    });
 }
 
 function endGame() {
-    if (gameOver) return;
+    if (!running) return;
 
     running = false;
     gameOver = true;
 
-    addParticles(
-        snake[0].x,
-        snake[0].y,
-        "#ff398b",
-        55
-    );
+    overlayTitle.textContent = "FIM DE JOGO";
 
-    document.getElementById("panel-title").textContent = "FIM DE JOGO";
+    overlayText.innerHTML =
+        "Sua jornada pelo universo chegou ao fim.<br><br>" +
+        "PONTUAÇÃO FINAL: <strong style='color:#6cecff;font-size:24px'>" +
+        score +
+        "</strong><br><br>" +
+        "NÍVEL ALCANÇADO: " + level +
+        "<br>COMPRIMENTO: " + snake.length;
 
-    document.getElementById("panel-text").innerHTML =
-        "Sua jornada pelo universo terminou.<br><br>" +
-        "PONTUAÇÃO FINAL: <strong>" + score + "</strong><br>" +
-        "NÍVEL ALCANÇADO: <strong>" + level + "</strong><br><br>" +
-        "Tente novamente e supere seu recorde!";
-
-    document.getElementById("start-button").textContent =
-        "REINICIAR MISSÃO";
-
+    startButton.textContent = "JOGAR NOVAMENTE";
     overlay.style.display = "flex";
-
-    // Exibe a explosão antes de encerrar o desenho.
-    requestAnimationFrame(() => {
-        draw(performance.now());
-    });
 }
 
-function loop(time) {
+function update(dt) {
+    frame++;
+
+    updateSnake(dt);
+
     if (!running) return;
 
-    const dt = Math.min((time - lastTime) / 1000, .035);
+    updateParticles(dt);
 
-    lastTime = time;
+    // Rotação dos asteroides
+    asteroids.forEach(a => {
+        a.rotation += .003 * dt * 60;
+    });
 
-    update(dt);
-    draw(time);
+    if (performance.now() >= slowUntil &&
+        performance.now() > 0) {
+        // Atualiza o estado do bônus.
+        if (bonusElement.textContent === "CÂMERA LENTA ATIVADA") {
+            bonusElement.textContent = "SISTEMA NORMAL";
+        }
+    }
+
+    if (performance.now() >= shieldUntil &&
+        bonusElement.textContent === "INVENCIBILIDADE ATIVADA") {
+        bonusElement.textContent = "SISTEMA NORMAL";
+    }
+}
+
+function render() {
+    drawBackground();
+    drawPortals();
+    drawAsteroids();
+    drawFruits();
+    drawSnake();
+    drawParticles();
+}
+
+function loop(timestamp) {
+    if (!running) return;
+
+    const dt = Math.min((timestamp - lastTime) / 1000, .04);
+    lastTime = timestamp;
+
+    accumulator += dt;
+
+    // Atualização com passo fixo para estabilidade.
+    while (accumulator >= 1 / 60 && running) {
+        update(1 / 60);
+        accumulator -= 1 / 60;
+    }
+
+    render();
 
     if (running) {
         requestAnimationFrame(loop);
     }
 }
 
-// Inicialização
-resize();
-createSnake();
+startButton.addEventListener("click", () => {
+    resetGame();
+});
+
+createStars();
 createPortals();
-
-for (let i = 0; i < 5; i++) {
-    spawnFood();
-}
-
-draw(performance.now());
+render();
 
 </script>
 </body>
 </html>
 """
 
-components.html(
-    game_html,
-    height=750,
-    scrolling=False
-)
+components.html(game, height=710, scrolling=False)
+
+st.markdown("""
+<div style="
+    text-align:center;
+    color:#718ba9;
+    font-size:11px;
+    padding:8px;">
+    COSMIC SNAKE 3D • EXPLORE • EVOLUA • SOBREVIVA
+</div>
+""", unsafe_allow_html=True)
