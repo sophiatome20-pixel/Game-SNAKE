@@ -1,38 +1,43 @@
+# app.py
+# Jogo: Cosmic Snake Labirinto 3D
+# Arquitetura: Streamlit (Container/UI) + Motor Gráfico HTML5 Canvas 3D/Parallax (60 FPS, Mouse/Touch)
+# Como executar localmente: pip install streamlit && streamlit run app.py
+
 import streamlit as st
 import streamlit.components.v1 as components
 
-# ==============================================================================
-# 1. CONFIGURAÇÃO E MEMÓRIA (STREAMLIT)
-# ==============================================================================
+# Configuração da Página (Armazenamento/Estado da janela)
 st.set_page_config(
-    page_title="Cosmic Serpent 3D",
+    page_title="Cosmic Snake 3D - Labirinto do Universo",
     page_icon="🌌",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
-# Armazenamento em sessão (pode ser expandido para SQLite/JSON se rodar localmente)
-if "high_score" not in st.session_state:
-    st.session_state.high_score = 0
-
-# Remove margens padrão do Streamlit para imersão total
+# CSS para remover margens e deixar o visual imersivo em tela cheia
 st.markdown("""
     <style>
         .block-container {
             padding-top: 0.5rem;
             padding-bottom: 0rem;
-            padding-left: 0.5rem;
-            padding-right: 0.5rem;
+            padding-left: 1rem;
+            padding-right: 1rem;
+            max-width: 100%;
         }
-        header {visibility: hidden;}
-        footer {visibility: hidden;}
-        body { background-color: #03050a; }
+        header, footer, #MainMenu { visibility: hidden; }
+        body { background-color: #03040a; color: #e0f7fa; }
+        .stApp { background-color: #03040a; }
     </style>
 """, unsafe_allow_html=True)
 
-# ==============================================================================
-# 2. ENGINE DO JOGO (ENTRADAS -> PROCESSOS -> SAÍDA VISUAL 3D)
-# ==============================================================================
+# Motor do Jogo em Single-File (HTML + CSS + JS embutido no Streamlit)
+# Inclui:
+# - Entradas: Mouse e Touch (Mobile)
+# - Processos: Física de vetor contínuo, colisão, portais (Buracos Negros), Asteroides, Power-ups
+# - Memória: Vetores de segmento, pool de partículas, estrelas em parallax, high score (localStorage)
+# - Armazenamento: Recorde salvo no navegador
+# - Saída: Renderização 3D ilusória com iluminação dinâmica, nebulosas e radar holográfico
+
 game_html = """
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -42,17 +47,16 @@ game_html = """
 <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     body, html {
-        width: 100%;
-        height: 100%;
+        width: 100%; height: 100%;
+        background-color: #020308;
         overflow: hidden;
-        background: #020308;
         font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
         color: #fff;
     }
     #game-container {
         position: relative;
-        width: 100%;
-        height: 96vh;
+        width: 100vw;
+        height: 92vh;
         display: flex;
         justify-content: center;
         align-items: center;
@@ -60,778 +64,760 @@ game_html = """
     canvas {
         display: block;
         border-radius: 12px;
-        box-shadow: 0 0 30px rgba(0, 229, 255, 0.25);
-        touch-action: none; /* Impede rolagem no mobile ao usar o touch */
+        box-shadow: 0 0 40px rgba(0, 229, 255, 0.15);
+        touch-action: none;
+        cursor: crosshair;
     }
     #hud {
         position: absolute;
-        top: 15px;
-        left: 25px;
-        right: 25px;
+        top: 18px;
+        left: 24px;
+        right: 24px;
         display: flex;
         justify-content: space-between;
-        align-items: flex-start;
+        align-items: center;
         pointer-events: none;
         z-index: 10;
     }
     .hud-box {
         background: rgba(5, 12, 28, 0.65);
         border: 1px solid rgba(0, 229, 255, 0.35);
-        backdrop-filter: blur(6px);
+        backdrop-filter: blur(8px);
         padding: 10px 18px;
         border-radius: 10px;
-        box-shadow: 0 0 15px rgba(0, 229, 255, 0.15);
-    }
-    .hud-title { font-size: 11px; color: #7fe7ff; text-transform: uppercase; letter-spacing: 1.5px; }
-    .hud-value { font-size: 24px; font-weight: bold; color: #ffffff; text-shadow: 0 0 10px #00e5ff; }
-    #status-badges {
+        box-shadow: 0 0 15px rgba(0, 229, 255, 0.1);
         display: flex;
-        gap: 10px;
-        margin-top: 6px;
+        align-items: center;
+        gap: 15px;
     }
-    .badge {
-        font-size: 12px;
-        font-weight: bold;
-        padding: 4px 10px;
-        border-radius: 20px;
+    .score-label { font-size: 0.75rem; color: #80deea; text-transform: uppercase; letter-spacing: 1px; }
+    .score-value { font-size: 1.5rem; font-weight: 700; color: #fff; text-shadow: 0 0 10px #00e5ff; }
+    #powerup-badge {
         display: none;
-        text-transform: uppercase;
-        letter-spacing: 1px;
+        background: rgba(213, 0, 249, 0.25);
+        border: 1px solid #ea80fc;
+        color: #f3e5f5;
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-shadow: 0 0 8px #d500f9;
+        animation: pulse 1s infinite alternate;
     }
-    #badge-slow { background: rgba(0, 150, 255, 0.3); border: 1px solid #00aaff; color: #99d6ff; }
-    #badge-inv { background: rgba(255, 200, 0, 0.3); border: 1px solid #ffcc00; color: #ffe680; }
+    @keyframes pulse { from { opacity: 0.7; } to { opacity: 1; } }
 
     #overlay {
         position: absolute;
         inset: 0;
         background: rgba(2, 4, 12, 0.82);
-        backdrop-filter: blur(8px);
+        backdrop-filter: blur(6px);
         display: flex;
         flex-direction: column;
         justify-content: center;
         align-items: center;
         z-index: 20;
-        border-radius: 12px;
         text-align: center;
-        padding: 20px;
+        border-radius: 12px;
+        transition: opacity 0.3s ease;
     }
     #overlay h1 {
-        font-size: clamp(28px, 5vw, 48px);
-        background: linear-gradient(90deg, #00e5ff, #b366ff, #ff4da6);
+        font-size: 3rem;
+        background: linear-gradient(90deg, #00e5ff, #d500f9, #ffea00);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         margin-bottom: 10px;
-        text-transform: uppercase;
-        letter-spacing: 3px;
+        letter-spacing: 2px;
+        text-shadow: 0 0 30px rgba(0, 229, 255, 0.3);
     }
     #overlay p {
-        color: #b0c4de;
-        max-width: 500px;
-        font-size: 15px;
-        margin-bottom: 20px;
+        color: #b0bec5;
+        font-size: 1.05rem;
+        max-width: 480px;
+        margin-bottom: 24px;
         line-height: 1.5;
     }
     .legend {
         display: flex;
+        gap: 18px;
+        margin-bottom: 28px;
+        font-size: 0.85rem;
+        color: #cfd8dc;
         flex-wrap: wrap;
         justify-content: center;
-        gap: 15px;
-        margin-bottom: 25px;
-        font-size: 13px;
-        color: #d0e0ff;
     }
-    .legend span { display: flex; align-items: center; gap: 6px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
     .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
     button {
-        padding: 14px 36px;
-        font-size: 18px;
-        font-weight: bold;
-        color: #020308;
-        background: linear-gradient(90deg, #00e5ff, #00aaff);
+        background: linear-gradient(135deg, #00b0ff, #651fff);
+        color: white;
         border: none;
+        padding: 14px 40px;
+        font-size: 1.15rem;
+        font-weight: 700;
         border-radius: 30px;
         cursor: pointer;
-        box-shadow: 0 0 25px rgba(0, 229, 255, 0.5);
-        transition: transform 0.15s, box-shadow 0.15s;
+        box-shadow: 0 0 25px rgba(0, 176, 255, 0.5);
+        letter-spacing: 1px;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
         text-transform: uppercase;
-        letter-spacing: 2px;
     }
-    button:hover { transform: scale(1.05); box-shadow: 0 0 35px rgba(0, 229, 255, 0.85); }
+    button:hover {
+        transform: scale(1.05);
+        box-shadow: 0 0 35px rgba(101, 31, 255, 0.8);
+    }
     button:active { transform: scale(0.97); }
 </style>
 </head>
 <body>
-<div id="game-container">
-    <canvas id="gameCanvas"></canvas>
 
+<div id="game-container">
     <div id="hud">
         <div class="hud-box">
-            <div class="hud-title">Placar Cósmico</div>
-            <div class="hud-value" id="scoreVal">0</div>
-            <div id="status-badges">
-                <div class="badge" id="badge-slow">Câmera Lenta</div>
-                <div class="badge" id="badge-inv">Invencível</div>
+            <div>
+                <div class="score-label">Placar</div>
+                <div class="score-value" id="score">0</div>
+            </div>
+            <div style="border-left: 1px solid rgba(255,255,255,0.15); padding-left: 15px;">
+                <div class="score-label">Recorde</div>
+                <div class="score-value" id="highscore" style="color: #ffea00;">0</div>
             </div>
         </div>
-        <div class="hud-box" style="text-align: right;">
-            <div class="hud-title">Recorde (Local)</div>
-            <div class="hud-value" id="highScoreVal">0</div>
+        <div id="powerup-badge">⚡ Nível de Energia</div>
+        <div class="hud-box">
+            <div>
+                <div class="score-label">Fase</div>
+                <div class="score-value" id="level" style="color: #ea80fc;">1</div>
+            </div>
         </div>
     </div>
 
     <div id="overlay">
-        <h1 id="overlayTitle">Cosmic Serpent 3D</h1>
-        <p id="overlayDesc">
+        <h1 id="overlay-title">COSMIC SNAKE 3D</h1>
+        <p id="overlay-desc">
             Controle a serpente estelar com o <b>mouse</b> ou <b>toque na tela</b>.<br>
-            Use os <b>Buracos Negros</b> para atravessar o espaço e desvie dos <b>Asteroides</b>!
+            Colete elementos cósmicos, atravesse buracos negros e desvie dos asteroides e do seu próprio rastro.
         </p>
         <div class="legend">
-            <span><i class="dot" style="background:#ffe066; box-shadow:0 0 8px #ffe066;"></i> Estrela (+1)</span>
-            <span><i class="dot" style="background:#ff8533; box-shadow:0 0 8px #ff8533;"></i> Planeta c/ Anéis (+3)</span>
-            <span><i class="dot" style="background:#00ffcc; box-shadow:0 0 8px #00ffcc;"></i> Núcleo de Plasma (+5 & Bônus)</span>
+            <div class="legend-item"><span class="dot" style="background:#fff; box-shadow:0 0 8px #00e5ff;"></span> Estrela (+1)</div>
+            <div class="legend-item"><span class="dot" style="background:#ff9100; box-shadow:0 0 8px #ff9100;"></span> Planeta (+3)</div>
+            <div class="legend-item"><span class="dot" style="background:#ea80fc; box-shadow:0 0 8px #d500f9;"></span> Cristal de Plasma (Bônus)</div>
+            <div class="legend-item"><span class="dot" style="background:#000; border:2px solid #00e5ff;"></span> Portal</div>
         </div>
-        <button id="startBtn">Iniciar Missão</button>
+        <button id="start-btn">Iniciar Missão</button>
     </div>
+
+    <canvas id="gameCanvas"></canvas>
 </div>
 
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const highscoreEl = document.getElementById('highscore');
+const levelEl = document.getElementById('level');
+const powerupBadge = document.getElementById('powerup-badge');
 const overlay = document.getElementById('overlay');
-const overlayTitle = document.getElementById('overlayTitle');
-const overlayDesc = document.getElementById('overlayDesc');
-const startBtn = document.getElementById('startBtn');
-const scoreVal = document.getElementById('scoreVal');
-const highScoreVal = document.getElementById('highScoreVal');
-const badgeSlow = document.getElementById('badge-slow');
-const badgeInv = document.getElementById('badge-inv');
+const overlayTitle = document.getElementById('overlay-title');
+const overlayDesc = document.getElementById('overlay-desc');
+const startBtn = document.getElementById('start-btn');
 
-let W, H;
+// Armazenamento (Recorde local)
+let highScore = parseInt(localStorage.getItem('cosmicSnakeHighScore')) || 0;
+highscoreEl.innerText = highScore;
+
+// Dimensões responsivas
+let width, height;
 function resize() {
-    W = Math.min(window.innerWidth - 16, 1280);
-    H = Math.min(window.innerHeight - 24, 800);
-    canvas.width = W;
-    canvas.height = H;
+    width = Math.min(window.innerWidth - 20, 1400);
+    height = Math.min(window.innerHeight * 0.90, 820);
+    canvas.width = width;
+    canvas.height = height;
 }
 window.addEventListener('resize', resize);
 resize();
 
-// Memória & Armazenamento
-let highScore = Number(localStorage.getItem('cosmic_serpent_hs') || 0);
-highScoreVal.textContent = highScore;
-
-// Estado do Jogo
-let gameState = 'START'; // START, PLAYING, GAMEOVER
+// Variáveis de Estado (Memória)
+let gameState = 'MENU'; // MENU, PLAYING, GAMEOVER
 let score = 0;
-let baseSpeed = 2.6;
-let currentSpeed = baseSpeed;
-let pointer = { x: W / 2, y: H / 2, active: false };
-let camOffset = { x: 0, y: 0 };
+let level = 1;
+let animFrameId;
+let lastTime = 0;
+let pulseWave = -1; // Onda de choque ao comer
+let pulseProgress = 0;
 
-// Cobrinha
+// Efeitos temporários
+let activeEffect = null; // 'SLOW' ou 'INVINCIBLE'
+let effectTimer = 0;
+
+// Cobra (Posições contínuas em 2D com ilusão 3D)
 let snake = [];
-let snakeLength = 18;
-let angle = 0;
-let segmentSpacing = 6.5;
-let headRadius = 11;
-let pulseWave = -1; // Onda de choque percorrendo o corpo
-
-// Bônus Temporários
-let slowTimer = 0;
-let invTimer = 0;
+let snakeLength = 140; // Comprimento em pixels
+let headPos = { x: 0, y: 0 };
+let targetPos = { x: 0, y: 0 };
+let currentAngle = 0;
+let baseSpeed = 160; // px/s (lenta no início)
+let speed = 160;
+const snakeRadius = 11;
 let portalCooldown = 0;
 
-// Cenário e Entidades
-let stars = [];
-let nebulas = [];
-let foods = [];
-let particles = [];
-let asteroids = [];
+// Cenário e Atmosfera (Parallax)
+const stars = [];
+const nebulae = [];
+const particles = [];
+let collectibles = [];
 let portals = [];
+let asteroids = [];
+let borderGlow = 0;
 
-// Inicializa Fundo Parallax e Nebulosas
-function initBackground() {
-    stars = [];
-    for (let i = 0; i < 180; i++) {
-        const layer = Math.floor(Math.random() * 3) + 1;
+// Inicializar Fundo (Estrelas em camadas + Nebulosas)
+function initUniverse() {
+    stars.length = 0;
+    for (let i = 0; i < 200; i++) {
         stars.push({
-            x: Math.random() * W,
-            y: Math.random() * H,
-            r: layer * 0.65 + Math.random() * 0.6,
-            layer: layer,
-            alpha: 0.3 + Math.random() * 0.7,
+            x: Math.random() * width,
+            y: Math.random() * height,
+            z: Math.random() * 2 + 0.5, // Profundidade (parallax)
+            size: Math.random() * 2.2 + 0.4,
+            alpha: Math.random() * 0.8 + 0.2,
             twinkle: Math.random() * Math.PI * 2
         });
     }
-    nebulas = [
-        { x: W * 0.2, y: H * 0.3, r: 260, color: 'rgba(130, 40, 200, 0.12)' },
-        { x: W * 0.8, y: H * 0.7, r: 300, color: 'rgba(20, 100, 220, 0.12)' },
-        { x: W * 0.55, y: H * 0.2, r: 220, color: 'rgba(220, 40, 130, 0.09)' }
-    ];
-}
-
-// Cria Par de Buracos Negros (Portais)
-function initPortals() {
-    portals = [
-        { x: W * 0.22, y: H * 0.5, r: 26, color: '#00e5ff', spin: 0 },
-        { x: W * 0.78, y: H * 0.5, r: 26, color: '#c44dff', spin: 0 }
-    ];
-}
-
-// Gera Comida Variada
-function spawnFood() {
-    const rand = Math.random();
-    let type = 'star'; // Comum
-    if (rand > 0.88) type = 'plasma';      // Especial (bônus)
-    else if (rand > 0.62) type = 'planet'; // Raro (anéis)
-
-    let fx, fy, valid = false;
-    let tries = 0;
-    while (!valid && tries < 50) {
-        fx = 55 + Math.random() * (W - 110);
-        fy = 55 + Math.random() * (H - 110);
-        valid = true;
-        for (let p of portals) {
-            if (Math.hypot(fx - p.x, fy - p.y) < p.r + 45) valid = false;
-        }
-        for (let a of asteroids) {
-            if (Math.hypot(fx - a.x, fy - a.y) < a.r + 35) valid = false;
-        }
-        tries++;
-    }
-
-    foods.push({
-        x: fx,
-        y: fy,
-        type: type,
-        r: type === 'star' ? 9 : (type === 'planet' ? 14 : 13),
-        pulse: Math.random() * Math.PI * 2
-    });
-}
-
-// Gera Asteroide (Fases avançadas)
-function spawnAsteroid() {
-    const r = 16 + Math.random() * 14;
-    let ax, ay, valid = false;
-    let tries = 0;
-    while (!valid && tries < 50) {
-        ax = 70 + Math.random() * (W - 140);
-        ay = 70 + Math.random() * (H - 140);
-        valid = true;
-        if (snake.length > 0 && Math.hypot(ax - snake[0].x, ay - snake[0].y) < 160) valid = false;
-        for (let p of portals) {
-            if (Math.hypot(ax - p.x, ay - p.y) < p.r + r + 50) valid = false;
-        }
-        tries++;
-    }
-    const vertices = [];
-    const sides = 7 + Math.floor(Math.random() * 4);
-    for (let i = 0; i < sides; i++) {
-        const a = (i / sides) * Math.PI * 2;
-        const rad = r * (0.75 + Math.random() * 0.35);
-        vertices.push({ x: Math.cos(a) * rad, y: Math.sin(a) * rad });
-    }
-    asteroids.push({
-        x: ax, y: ay, r: r,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: (Math.random() - 0.5) * 0.45,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.015,
-        vertices: vertices
-    });
-}
-
-function createParticles(x, y, color, count = 18) {
-    for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const sp = 1 + Math.random() * 4;
-        particles.push({
-            x: x, y: y,
-            vx: Math.cos(a) * sp,
-            vy: Math.sin(a) * sp,
-            r: 2 + Math.random() * 3,
-            color: color,
-            life: 1.0,
-            decay: 0.025 + Math.random() * 0.025
+    nebulae.length = 0;
+    const colors = ['rgba(124, 77, 255, 0.14)', 'rgba(0, 184, 212, 0.12)', 'rgba(213, 0, 249, 0.11)', 'rgba(41, 98, 255, 0.10)'];
+    for (let i = 0; i < 6; i++) {
+        nebulae.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: Math.random() * 220 + 160,
+            color: colors[i % colors.length]
         });
     }
 }
 
+// Criar Buracos Negros (Par de Portais)
+function initPortals() {
+    portals = [
+        { x: width * 0.22, y: height * 0.28, r: 28, color: '#00e5ff' },
+        { x: width * 0.78, y: height * 0.72, r: 28, color: '#d500f9' }
+    ];
+}
+
+// Criar Itens Coletáveis
+function spawnCollectible() {
+    const rand = Math.random();
+    let type = 'STAR'; // Comum (+1)
+    let points = 1;
+    let r = 10;
+
+    if (rand > 0.84) {
+        type = 'CRYSTAL'; // Núcleo de plasma (bônus)
+        points = 2;
+        r = 13;
+    } else if (rand > 0.60) {
+        type = 'PLANET'; // Planeta com anéis (+3)
+        points = 3;
+        r = 15;
+    }
+
+    let x, y, valid;
+    let attempts = 0;
+    do {
+        valid = true;
+        x = Math.random() * (width - 100) + 50;
+        y = Math.random() * (height - 100) + 50;
+        // Evitar portais
+        for (let p of portals) {
+            if (Math.hypot(x - p.x, y - p.y) < 75) valid = false;
+        }
+        attempts++;
+    } while (!valid && attempts < 20);
+
+    collectibles.push({
+        x, y, r, type, points,
+        angle: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 2
+    });
+}
+
+// Criar Asteroides nas fases mais avançadas
+function spawnAsteroid() {
+    const edge = Math.floor(Math.random() * 4);
+    let x, y, vx, vy;
+    const speedAst = 30 + Math.random() * 35;
+    if (edge === 0) { x = -30; y = Math.random() * height; vx = speedAst; vy = (Math.random() - 0.5) * 30; }
+    else if (edge === 1) { x = width + 30; y = Math.random() * height; vx = -speedAst; vy = (Math.random() - 0.5) * 30; }
+    else if (edge === 2) { x = Math.random() * width; y = -30; vx = (Math.random() - 0.5) * 30; vy = speedAst; }
+    else { x = Math.random() * width; y = height + 30; vx = (Math.random() - 0.5) * 30; vy = -speedAst; }
+
+    asteroids.push({
+        x, y, vx, vy,
+        r: Math.random() * 14 + 14,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 1.5,
+        vertices: Array.from({length: 8}, () => 0.75 + Math.random() * 0.45)
+    });
+}
+
+// Sistema de Partículas (Feedback Visual)
+function createParticles(x, y, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = Math.random() * 140 + 40;
+        particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            life: 1.0,
+            color,
+            size: Math.random() * 3.5 + 1.5
+        });
+    }
+}
+
+// Resetar Jogo
 function resetGame() {
     score = 0;
-    scoreVal.textContent = score;
-    baseSpeed = 2.6;
-    currentSpeed = baseSpeed;
-    snakeLength = 18;
-    angle = 0;
-    slowTimer = 0;
-    invTimer = 0;
+    level = 1;
+    scoreEl.innerText = score;
+    levelEl.innerText = level;
+    activeEffect = null;
+    effectTimer = 0;
+    powerupBadge.style.display = 'none';
+
+    headPos = { x: width / 2, y: height / 2 };
+    targetPos = { x: width / 2 + 100, y: height / 2 };
+    currentAngle = 0;
+    baseSpeed = 160;
+    speed = 160;
+    snakeLength = 150;
+    snake = [];
+    for (let i = 0; i < 30; i++) {
+        snake.push({ x: headPos.x - i * 5, y: headPos.y });
+    }
+    collectibles = [];
+    asteroids = [];
+    particles.length = 0;
     portalCooldown = 0;
     pulseWave = -1;
 
-    snake = [];
-    const startX = W / 2;
-    const startY = H / 2;
-    for (let i = 0; i < snakeLength; i++) {
-        snake.push({ x: startX - i * segmentSpacing, y: startY });
-    }
-    pointer = { x: startX + 100, y: startY, active: false };
-    foods = [];
-    particles = [];
-    asteroids = [];
+    initUniverse();
     initPortals();
-    for (let i = 0; i < 4; i++) spawnFood();
+    for (let i = 0; i < 4; i++) spawnCollectible();
 
-    overlay.style.display = 'none';
     gameState = 'PLAYING';
+    overlay.style.display = 'none';
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
 }
 
-function triggerGameOver(reason) {
-    gameState = 'GAMEOVER';
-    if (score > highScore) {
-        highScore = score;
-        localStorage.setItem('cosmic_serpent_hs', highScore);
-        highScoreVal.textContent = highScore;
-    }
-    overlayTitle.textContent = 'Fim de Jogo';
-    overlayDesc.innerHTML = `${reason}<br>Pontuação Final: <b style="color:#00e5ff; font-size:20px;">${score}</b>`;
-    startBtn.textContent = 'Reiniciar';
-    overlay.style.display = 'flex';
-}
-
-// ==============================================================================
-// ENTRADAS: MOUSE (DESKTOP) E TOUCH (MOBILE)
-// ==============================================================================
-function updatePointer(clientX, clientY) {
+// Entradas: Mouse e Touch
+function updateTarget(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    pointer.x = (clientX - rect.left) * (W / rect.width);
-    pointer.y = (clientY - rect.top) * (H / rect.height);
-    pointer.active = true;
+    targetPos.x = clientX - rect.left;
+    targetPos.y = clientY - rect.top;
 }
 
-canvas.addEventListener('mousemove', e => updatePointer(e.clientX, e.clientY));
-canvas.addEventListener('touchstart', e => {
+canvas.addEventListener('mousemove', (e) => {
+    if (gameState === 'PLAYING') updateTarget(e.clientX, e.clientY);
+});
+
+canvas.addEventListener('touchmove', (e) => {
     e.preventDefault();
-    if (e.touches.length > 0) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+    if (gameState === 'PLAYING' && e.touches.length > 0) {
+        updateTarget(e.touches[0].clientX, e.touches[0].clientY);
+    }
 }, { passive: false });
-canvas.addEventListener('touchmove', e => {
-    e.preventDefault();
-    if (e.touches.length > 0) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+
+canvas.addEventListener('touchstart', (e) => {
+    if (gameState === 'PLAYING' && e.touches.length > 0) {
+        updateTarget(e.touches[0].clientX, e.touches[0].clientY);
+    }
 }, { passive: false });
 
 startBtn.addEventListener('click', resetGame);
 
-// ==============================================================================
-// PROCESSOS: FÍSICA, COLISÕES, BÔNUS E PORTAIS
-// ==============================================================================
-function update() {
+// Fim de Jogo
+function triggerGameOver(reason) {
+    gameState = 'GAMEOVER';
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('cosmicSnakeHighScore', highScore);
+        highscoreEl.innerText = highScore;
+    }
+    overlayTitle.innerText = 'FIM DE JOGO';
+    overlayDesc.innerHTML = `${reason}<br><br><b style="color:#00e5ff; font-size:1.3rem;">Pontuação Final: ${score}</b>`;
+    startBtn.innerText = 'Reiniciar Missão';
+    overlay.style.display = 'flex';
+}
+
+// Loop Principal (Processos + Saída)
+function gameLoop(now) {
     if (gameState !== 'PLAYING') return;
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
 
-    // Timers de Bônus
-    if (slowTimer > 0) {
-        slowTimer--;
-        badgeSlow.style.display = 'inline-block';
-    } else {
-        badgeSlow.style.display = 'none';
+    update(dt);
+    render(now);
+
+    animFrameId = requestAnimationFrame(gameLoop);
+}
+
+function update(dt) {
+    // 1. Efeitos Temporários
+    if (activeEffect) {
+        effectTimer -= dt;
+        if (effectTimer <= 0) {
+            activeEffect = null;
+            powerupBadge.style.display = 'none';
+        }
     }
 
-    if (invTimer > 0) {
-        invTimer--;
-        badgeInv.style.display = 'inline-block';
-    } else {
-        badgeInv.style.display = 'none';
+    // 2. Direção e Movimento Suave (seguindo Mouse/Touch)
+    const dx = targetPos.x - headPos.x;
+    const dy = targetPos.y - headPos.y;
+    const desiredAngle = Math.atan2(dy, dx);
+    let diff = desiredAngle - currentAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    currentAngle += diff * Math.min(dt * 8.5, 1);
+
+    speed = (activeEffect === 'SLOW') ? baseSpeed * 0.55 : baseSpeed;
+    headPos.x += Math.cos(currentAngle) * speed * dt;
+    headPos.y += Math.sin(currentAngle) * speed * dt;
+
+    // 3. Anel de Contenção (Campo de Força nas Bordas)
+    const margin = 16;
+    let nearWall = false;
+    if (headPos.x < margin) { headPos.x = margin; currentAngle = Math.PI - currentAngle; nearWall = true; }
+    if (headPos.x > width - margin) { headPos.x = width - margin; currentAngle = Math.PI - currentAngle; nearWall = true; }
+    if (headPos.y < margin) { headPos.y = margin; currentAngle = -currentAngle; nearWall = true; }
+    if (headPos.y > height - margin) { headPos.y = height - margin; currentAngle = -currentAngle; nearWall = true; }
+    if (nearWall) {
+        borderGlow = 1.0;
+        createParticles(headPos.x, headPos.y, '#00e5ff', 6);
+    }
+    borderGlow = Math.max(0, borderGlow - dt * 2.5);
+
+    // 4. Atualizar Corpo da Cobra
+    snake.unshift({ x: headPos.x, y: headPos.y });
+    let totalDist = 0;
+    for (let i = 0; i < snake.length - 1; i++) {
+        const segDist = Math.hypot(snake[i].x - snake[i+1].x, snake[i].y - snake[i+1].y);
+        totalDist += segDist;
+        if (totalDist > snakeLength) {
+            snake.splice(i + 1);
+            break;
+        }
     }
 
-    if (portalCooldown > 0) portalCooldown--;
-
-    // Velocidade dinâmica (câmera lenta reduz 45%)
-    const targetSpeed = slowTimer > 0 ? baseSpeed * 0.55 : baseSpeed;
-    currentSpeed += (targetSpeed - currentSpeed) * 0.1;
-
-    // Direção suave em relação ao mouse/touch
-    const head = snake[0];
-    if (pointer.active) {
-        const dx = pointer.x - head.x;
-        const dy = pointer.y - head.y;
-        const targetAngle = Math.atan2(dy, dx);
-        let diff = targetAngle - angle;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        angle += diff * 0.13; // Curva fluida
-    }
-
-    // Move a cabeça
-    const newHead = {
-        x: head.x + Math.cos(angle) * currentSpeed,
-        y: head.y + Math.sin(angle) * currentSpeed
-    };
-
-    // Anel de Contenção (Rebote/Wrap com faíscas)
-    const margin = 12;
-    let hitWall = false;
-    if (newHead.x < margin) { newHead.x = margin; angle = Math.PI - angle; hitWall = true; }
-    if (newHead.x > W - margin) { newHead.x = W - margin; angle = Math.PI - angle; hitWall = true; }
-    if (newHead.y < margin) { newHead.y = margin; angle = -angle; hitWall = true; }
-    if (newHead.y > H - margin) { newHead.y = H - margin; angle = -angle; hitWall = true; }
-    if (hitWall) createParticles(newHead.x, newHead.y, '#00e5ff', 8);
-
-    // Buracos Negros (Portais)
+    // 5. Buracos Negros (Teleporte mantendo impulso)
+    if (portalCooldown > 0) portalCooldown -= dt;
     if (portalCooldown <= 0) {
         for (let i = 0; i < portals.length; i++) {
             const p = portals[i];
-            if (Math.hypot(newHead.x - p.x, newHead.y - p.y) < p.r) {
-                const dest = portals[(i + 1) % portals.length];
+            if (Math.hypot(headPos.x - p.x, headPos.y - p.y) < p.r) {
+                const targetPortal = portals[(i + 1) % portals.length];
+                headPos.x = targetPortal.x + Math.cos(currentAngle) * (targetPortal.r + 12);
+                headPos.y = targetPortal.y + Math.sin(currentAngle) * (targetPortal.r + 12);
+                portalCooldown = 1.2;
                 createParticles(p.x, p.y, p.color, 20);
-                newHead.x = dest.x + Math.cos(angle) * (dest.r + 14);
-                newHead.y = dest.y + Math.sin(angle) * (dest.r + 14);
-                createParticles(dest.x, dest.y, dest.color, 20);
-                portalCooldown = 40;
+                createParticles(targetPortal.x, targetPortal.y, targetPortal.color, 20);
                 break;
             }
         }
     }
 
-    // Atualiza o corpo da cobra mantendo espaçamento constante
-    snake.unshift(newHead);
-    while (snake.length > snakeLength) {
-        snake.pop();
-    }
-    for (let i = 1; i < snake.length; i++) {
-        const prev = snake[i - 1];
-        const curr = snake[i];
-        const dx = curr.x - prev.x;
-        const dy = curr.y - prev.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > segmentSpacing) {
-            const ratio = segmentSpacing / dist;
-            curr.x = prev.x + dx * ratio;
-            curr.y = prev.y + dy * ratio;
-        }
-    }
+    // 6. Colisão com ela mesma (ignora os primeiros segmentos próximos à cabeça)
+    if (activeEffect !== 'INVINCIBLE' && snake.length > 26) {
+        for (let i = 24; i < snake.length; i++) {
+            // Ignorar segmentos imediatamente após um teleporte
+            const dJump = Math.hypot(snake[i].x - snake[i-1].x, snake[i].y - snake[i-1].y);
+            if (dJump > 80) continue;
 
-    // Atualiza onda de choque de crescimento
-    if (pulseWave >= 0) {
-        pulseWave += 1.4;
-        if (pulseWave > snake.length + 5) pulseWave = -1;
-    }
-
-    // Efeito Parallax suave baseado na direção da cobra
-    camOffset.x += (Math.cos(angle) * 1.5 - camOffset.x) * 0.05;
-    camOffset.y += (Math.sin(angle) * 1.5 - camOffset.y) * 0.05;
-
-    // Colisão com Comidas (Coletáveis)
-    for (let i = foods.length - 1; i >= 0; i--) {
-        const f = foods[i];
-        f.pulse += 0.08;
-        if (Math.hypot(newHead.x - f.x, newHead.y - f.y) < headRadius + f.r + 4) {
-            let pts = 1;
-            let growth = 3;
-            let pColor = '#ffe066';
-
-            if (f.type === 'planet') {
-                pts = 3;
-                growth = 6;
-                pColor = '#ff8533';
-            } else if (f.type === 'plasma') {
-                pts = 5;
-                growth = 8;
-                pColor = '#00ffcc';
-                // Ativa bônus aleatório: Câmera lenta ou Invencibilidade
-                if (Math.random() > 0.5) slowTimer = 360; // ~6 segundos
-                else invTimer = 360;
-            }
-
-            score += pts;
-            scoreVal.textContent = score;
-            snakeLength += growth;
-            baseSpeed = Math.min(6.2, baseSpeed + 0.065);
-            pulseWave = 0; // Inicia onda de choque do início à cauda
-
-            createParticles(f.x, f.y, pColor, 22);
-            foods.splice(i, 1);
-            spawnFood();
-
-            // A cada 6 pontos adiciona um asteroide (máximo 8)
-            if (score >= 6 && Math.floor(score / 6) > asteroids.length && asteroids.length < 8) {
-                spawnAsteroid();
-            }
-        }
-    }
-
-    // Atualiza Asteroides e Colisão
-    for (let a of asteroids) {
-        a.x += a.vx;
-        a.y += a.vy;
-        a.rot += a.vrot;
-        if (a.x < a.r + 15 || a.x > W - a.r - 15) a.vx *= -1;
-        if (a.y < a.r + 15 || a.y > H - a.r - 15) a.vy *= -1;
-
-        if (invTimer <= 0 && Math.hypot(newHead.x - a.x, newHead.y - a.y) < headRadius + a.r * 0.8) {
-            createParticles(newHead.x, newHead.y, '#ff3366', 35);
-            triggerGameOver('Você colidiu com um asteroide!');
-            return;
-        }
-    }
-
-    // Colisão da cobra consigo mesma (ignora primeiros 16 segmentos da cabeça)
-    if (invTimer <= 0 && snake.length > 20) {
-        for (let i = 16; i < snake.length; i++) {
-            const seg = snake[i];
-            if (Math.hypot(newHead.x - seg.x, newHead.y - seg.y) < headRadius * 1.15) {
-                createParticles(newHead.x, newHead.y, '#ff3366', 35);
-                triggerGameOver('A serpente colidiu consigo mesma!');
+            if (Math.hypot(headPos.x - snake[i].x, headPos.y - snake[i].y) < snakeRadius * 1.15) {
+                createParticles(headPos.x, headPos.y, '#ff1744', 30);
+                triggerGameOver('Você colidiu com seu próprio rastro estelar!');
                 return;
             }
         }
     }
 
-    // Atualiza partículas
+    // 7. Coleta de Itens
+    for (let i = collectibles.length - 1; i >= 0; i--) {
+        const c = collectibles[i];
+        c.angle += c.rotSpeed * dt;
+        if (Math.hypot(headPos.x - c.x, headPos.y - c.y) < snakeRadius + c.r + 4) {
+            score += c.points;
+            scoreEl.innerText = score;
+            snakeLength += c.points * 18;
+            baseSpeed = Math.min(340, baseSpeed + 3.5);
+
+            // Onda de choque percorrendo o corpo
+            pulseWave = 0;
+
+            if (c.type === 'CRYSTAL') {
+                const isSlow = Math.random() > 0.5;
+                activeEffect = isSlow ? 'SLOW' : 'INVINCIBLE';
+                effectTimer = 6.0;
+                powerupBadge.innerText = isSlow ? '⏳ Câmera Lenta Ativa' : '🛡️ Invencibilidade Ativa';
+                powerupBadge.style.display = 'block';
+                createParticles(c.x, c.y, '#ea80fc', 25);
+            } else if (c.type === 'PLANET') {
+                createParticles(c.x, c.y, '#ff9100', 22);
+            } else {
+                createParticles(c.x, c.y, '#00e5ff', 15);
+            }
+
+            collectibles.splice(i, 1);
+            spawnCollectible();
+
+            // Progressão de Fase e Asteroides
+            const newLevel = Math.floor(score / 10) + 1;
+            if (newLevel > level) {
+                level = newLevel;
+                levelEl.innerText = level;
+                if (level >= 2) spawnAsteroid();
+            }
+        }
+    }
+
+    // 8. Atualizar Asteroides (Fases Avançadas)
+    if (level >= 2 && asteroids.length < Math.min(level, 6) && Math.random() < dt * 0.4) {
+        spawnAsteroid();
+    }
+    for (let i = asteroids.length - 1; i >= 0; i--) {
+        const a = asteroids[i];
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
+        a.rot += a.rotSpeed * dt;
+        if (a.x < -60 || a.x > width + 60 || a.y < -60 || a.y > height + 60) {
+            asteroids.splice(i, 1);
+            continue;
+        }
+        if (activeEffect !== 'INVINCIBLE' && Math.hypot(headPos.x - a.x, headPos.y - a.y) < snakeRadius + a.r - 3) {
+            createParticles(headPos.x, headPos.y, '#ff5722', 35);
+            triggerGameOver('Colisão direta com um asteroide errante!');
+            return;
+        }
+    }
+
+    // 9. Onda de Brilho na Cobra
+    if (pulseWave >= 0) {
+        pulseWave += dt * 4.5;
+        if (pulseWave > 1.2) pulseWave = -1;
+    }
+
+    // 10. Parallax das Estrelas
+    const moveX = Math.cos(currentAngle) * speed * dt;
+    const moveY = Math.sin(currentAngle) * speed * dt;
+    for (let s of stars) {
+        s.x -= moveX * 0.08 * s.z;
+        s.y -= moveY * 0.08 * s.z;
+        if (s.x < 0) s.x += width;
+        if (s.x > width) s.x -= width;
+        if (s.y < 0) s.y += height;
+        if (s.y > height) s.y -= height;
+    }
+
+    // 11. Partículas
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= p.decay;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 1.8;
         if (p.life <= 0) particles.splice(i, 1);
     }
-
-    // Gira portais
-    for (let p of portals) p.spin += 0.05;
 }
 
-// ==============================================================================
-// SAÍDA: RENDERIZAÇÃO REALISTA / 3D
-// ==============================================================================
-function draw() {
-    // Fundo espacial profundo
-    const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, Math.max(W, H) * 0.75);
+function render(now) {
+    // Fundo Cósmico Profundo
+    const bgGrad = ctx.createRadialGradient(width/2, height/2, 50, width/2, height/2, width * 0.8);
     bgGrad.addColorStop(0, '#070b1a');
-    bgGrad.addColorStop(1, '#010205');
+    bgGrad.addColorStop(1, '#010206');
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, width, height);
 
-    // Nebulosas suaves e translúcidas
-    for (let n of nebulas) {
-        const nx = n.x - camOffset.x * 3;
-        const ny = n.y - camOffset.y * 3;
-        const ng = ctx.createRadialGradient(nx, ny, 10, nx, ny, n.r);
-        ng.addColorStop(0, n.color);
-        ng.addColorStop(1, 'transparent');
-        ctx.fillStyle = ng;
+    // Nebulosas Suaves
+    for (let n of nebulae) {
+        const grad = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.radius);
+        grad.addColorStop(0, n.color);
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(nx, ny, n.r, 0, Math.PI * 2);
+        ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
         ctx.fill();
     }
 
-    // Estrelas com Parallax
-    for (let s of stars) {
-        s.twinkle += 0.03;
-        s.x -= camOffset.x * s.layer * 0.25;
-        s.y -= camOffset.y * s.layer * 0.25;
-        if (s.x < 0) s.x += W;
-        if (s.x > W) s.x -= W;
-        if (s.y < 0) s.y += H;
-        if (s.y > H) s.y -= H;
-
-        const alpha = s.alpha * (0.65 + 0.35 * Math.sin(s.twinkle));
-        ctx.fillStyle = `rgba(220, 240, 255, ${alpha})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    // Grade Holográfica (Mapa Estelar / Radar)
-    ctx.strokeStyle = 'rgba(0, 229, 255, 0.055)';
+    // Grade Holográfica (Radar Estelar Sutil)
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.045)';
     ctx.lineWidth = 1;
-    const gridSize = 48;
-    const ox = (-camOffset.x * 4) % gridSize;
-    const oy = (-camOffset.y * 4) % gridSize;
-    ctx.beginPath();
-    for (let x = ox; x < W; x += gridSize) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-    for (let y = oy; y < H; y += gridSize) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-    ctx.stroke();
-
-    // Anel de Contenção (Campo de força nas bordas)
-    let nearWall = false;
-    if (snake.length > 0) {
-        const h = snake[0];
-        if (h.x < 55 || h.x > W - 55 || h.y < 55 || h.y > H - 55) nearWall = true;
+    const gridSize = 60;
+    for (let x = 0; x < width; x += gridSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
     }
-    ctx.strokeStyle = nearWall ? 'rgba(0, 255, 255, 0.85)' : 'rgba(0, 229, 255, 0.35)';
-    ctx.lineWidth = nearWall ? 4 : 2;
-    ctx.strokeRect(4, 4, W - 8, H - 8);
+    for (let y = 0; y < height; y += gridSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+    }
+
+    // Estrelas em Parallax
+    for (let s of stars) {
+        const twinkle = 0.7 + 0.3 * Math.sin(now * 0.003 + s.twinkle);
+        ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha * twinkle})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Anel de Contenção (Campo de Força)
+    ctx.strokeStyle = borderGlow > 0.1
+        ? `rgba(0, 229, 255, ${0.4 + borderGlow * 0.6})`
+        : 'rgba(0, 229, 255, 0.25)';
+    ctx.lineWidth = 4 + borderGlow * 4;
+    ctx.strokeRect(2, 2, width - 4, height - 4);
 
     // Buracos Negros (Portais)
     for (let p of portals) {
+        const grad = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, p.r * 1.45);
+        grad.addColorStop(0, '#000000');
+        grad.addColorStop(0.55, '#090910');
+        grad.addColorStop(0.75, p.color);
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Anel de acreção girando
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.rotate(p.spin);
-
-        // Disco de acreção
-        const pg = ctx.createRadialGradient(0, 0, p.r * 0.3, 0, 0, p.r * 1.45);
-        pg.addColorStop(0, '#000000');
-        pg.addColorStop(0.55, p.color);
-        pg.addColorStop(1, 'transparent');
-        ctx.fillStyle = pg;
+        ctx.rotate(now * 0.002);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12, 10]);
         ctx.beginPath();
-        ctx.arc(0, 0, p.r * 1.45, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Horizonte de eventos
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.arc(0, 0, p.r * 0.55, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Anéis espirais
-        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, p.r * 0.85, 0, Math.PI * 1.2);
+        ctx.arc(0, 0, p.r * 0.95, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
     }
 
-    // Asteroides com sombreamento 3D
+    // Itens Coletáveis 3D
+    for (let c of collectibles) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        if (c.type === 'STAR') {
+            const g = ctx.createRadialGradient(0, 0, 1, 0, 0, c.r * 1.5);
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(0.4, '#00e5ff');
+            g.addColorStop(1, 'transparent');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(0, 0, c.r * 1.5, 0, Math.PI * 2); ctx.fill();
+        } else if (c.type === 'PLANET') {
+            // Anel atrás
+            ctx.rotate(0.4);
+            ctx.strokeStyle = 'rgba(255, 209, 128, 0.75)';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(0, 0, c.r * 1.7, c.r * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+            // Esfera 3D com sombreamento
+            const g = ctx.createRadialGradient(-4, -4, 2, 0, 0, c.r);
+            g.addColorStop(0, '#ffe0b2');
+            g.addColorStop(0.6, '#ff9100');
+            g.addColorStop(1, '#5d2600');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(0, 0, c.r * 0.95, 0, Math.PI * 2); ctx.fill();
+        } else if (c.type === 'CRYSTAL') {
+            ctx.rotate(c.angle);
+            const g = ctx.createRadialGradient(0, 0, 2, 0, 0, c.r * 1.6);
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(0.5, '#ea80fc');
+            g.addColorStop(1, 'transparent');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(0, -c.r * 1.2);
+            ctx.lineTo(c.r * 0.85, 0);
+            ctx.lineTo(0, c.r * 1.2);
+            ctx.lineTo(-c.r * 0.85, 0);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    // Asteroides 3D
     for (let a of asteroids) {
         ctx.save();
         ctx.translate(a.x, a.y);
         ctx.rotate(a.rot);
-        ctx.beginPath();
-        a.vertices.forEach((v, idx) => idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y));
-        ctx.closePath();
-
-        const ag = ctx.createRadialGradient(-a.r * 0.3, -a.r * 0.3, 2, 0, 0, a.r);
-        ag.addColorStop(0, '#8a827d');
-        ag.addColorStop(1, '#262120');
-        ctx.fillStyle = ag;
-        ctx.fill();
-        ctx.strokeStyle = '#524b48';
+        const g = ctx.createRadialGradient(-a.r*0.3, -a.r*0.3, 2, 0, 0, a.r);
+        g.addColorStop(0, '#9e9e9e');
+        g.addColorStop(0.6, '#424242');
+        g.addColorStop(1, '#1a1a1a');
+        ctx.fillStyle = g;
+        ctx.strokeStyle = '#616161';
         ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < a.vertices.length; i++) {
+            const ang = (i / a.vertices.length) * Math.PI * 2;
+            const rad = a.r * a.vertices[i];
+            if (i === 0) ctx.moveTo(Math.cos(ang)*rad, Math.sin(ang)*rad);
+            else ctx.lineTo(Math.cos(ang)*rad, Math.sin(ang)*rad);
+        }
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
         ctx.restore();
     }
 
-    // Comidas (Coletáveis 3D)
-    for (let f of foods) {
-        const s = 1 + Math.sin(f.pulse) * 0.12;
-        ctx.save();
-        ctx.translate(f.x, f.y);
-        ctx.scale(s, s);
-
-        if (f.type === 'star') {
-            const sg = ctx.createRadialGradient(0, 0, 1, 0, 0, f.r * 1.8);
-            sg.addColorStop(0, '#ffffff');
-            sg.addColorStop(0.4, '#ffe066');
-            sg.addColorStop(1, 'transparent');
-            ctx.fillStyle = sg;
-            ctx.beginPath();
-            ctx.arc(0, 0, f.r * 1.8, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (f.type === 'planet') {
-            // Anel traseiro
-            ctx.strokeStyle = 'rgba(255, 200, 140, 0.7)';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, f.r * 1.7, f.r * 0.45, -0.4, 0, Math.PI * 2);
-            ctx.stroke();
-            // Esfera 3D
-            const pg = ctx.createRadialGradient(-4, -4, 2, 0, 0, f.r);
-            pg.addColorStop(0, '#ffd480');
-            pg.addColorStop(0.6, '#e65c00');
-            pg.addColorStop(1, '#4d1a00');
-            ctx.fillStyle = pg;
-            ctx.beginPath();
-            ctx.arc(0, 0, f.r, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (f.type === 'plasma') {
-            // Núcleo de Energia
-            const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, f.r * 2);
-            cg.addColorStop(0, '#ffffff');
-            cg.addColorStop(0.35, '#00ffcc');
-            cg.addColorStop(1, 'transparent');
-            ctx.fillStyle = cg;
-            ctx.beginPath();
-            ctx.arc(0, 0, f.r * 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = '#00ffcc';
-            ctx.rotate(f.pulse * 0.6);
-            ctx.fillRect(-f.r * 0.65, -f.r * 0.65, f.r * 1.3, f.r * 1.3);
-        }
-        ctx.restore();
-    }
-
-    // Cobrinha 3D (Segmentos sombreados + Onda de Choque)
+    // Cobra 3D com Iluminação e Onda de Choque
     for (let i = snake.length - 1; i >= 0; i--) {
         const seg = snake[i];
         const t = i / snake.length;
-        const r = headRadius * (1 - t * 0.55);
+        const radius = snakeRadius * (1 - t * 0.45);
 
-        const isPulsing = pulseWave >= 0 && Math.abs(i - pulseWave) < 3.5;
-        const sg = ctx.createRadialGradient(seg.x - r * 0.35, seg.y - r * 0.35, r * 0.1, seg.x, seg.y, r);
+        // Verificar se a onda de brilho está neste segmento
+        let isPulse = false;
+        if (pulseWave >= 0 && Math.abs(t - pulseWave) < 0.08) isPulse = true;
 
-        if (invTimer > 0) {
-            sg.addColorStop(0, '#ffffff');
-            sg.addColorStop(0.5, '#ffdd00');
-            sg.addColorStop(1, '#806600');
-        } else if (isPulsing) {
-            sg.addColorStop(0, '#ffffff');
-            sg.addColorStop(0.6, '#00ffff');
-            sg.addColorStop(1, '#0055aa');
-        } else {
-            sg.addColorStop(0, '#b3f7ff');
-            sg.addColorStop(0.45, `hsl(${190 + t * 85}, 90%, 55%)`);
-            sg.addColorStop(1, `hsl(${190 + t * 85}, 95%, 18%)`);
-        }
+        let baseColor = activeEffect === 'INVINCIBLE' ? '#ffea00' : (isPulse ? '#ffffff' : '#00e5ff');
+        let darkColor = activeEffect === 'INVINCIBLE' ? '#f57f17' : '#00363a';
 
-        ctx.fillStyle = sg;
+        const g = ctx.createRadialGradient(seg.x - radius*0.3, seg.y - radius*0.3, radius*0.1, seg.x, seg.y, radius);
+        g.addColorStop(0, isPulse ? '#ffffff' : baseColor);
+        g.addColorStop(0.7, baseColor);
+        g.addColorStop(1, darkColor);
+
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(seg.x, seg.y, isPulsing ? r * 1.28 : r, 0, Math.PI * 2);
+        ctx.arc(seg.x, seg.y, radius, 0, Math.PI * 2);
         ctx.fill();
-
-        // Olhos na cabeça
-        if (i === 0) {
-            ctx.save();
-            ctx.translate(seg.x, seg.y);
-            ctx.rotate(angle);
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(4, -4.5, 2.5, 0, Math.PI * 2);
-            ctx.arc(4, 4.5, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#000';
-            ctx.beginPath();
-            ctx.arc(4.8, -4.5, 1.2, 0, Math.PI * 2);
-            ctx.arc(4.8, 4.5, 1.2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        }
     }
 
-    // Partículas de feedback
+    // Olhos Estelares da Cobra
+    if (snake.length > 0) {
+        const h = snake[0];
+        const ex1 = h.x + Math.cos(currentAngle + 0.55) * 6;
+        const ey1 = h.y + Math.sin(currentAngle + 0.55) * 6;
+        const ex2 = h.x + Math.cos(currentAngle - 0.55) * 6;
+        const ey2 = h.y + Math.sin(currentAngle - 0.55) * 6;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(ex1, ey1, 2.8, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex2, ey2, 2.8, 0, Math.PI*2); ctx.fill();
+    }
+
+    // Partículas
     for (let p of particles) {
         ctx.globalAlpha = Math.max(0, p.life);
         ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1.0;
 }
-
-function loop() {
-    update();
-    draw();
-    requestAnimationFrame(loop);
-}
-
-initBackground();
-initPortals();
-loop();
 </script>
 </body>
 </html>
 """
 
-# Renderiza a aplicação completa dentro do Streamlit
-components.html(game_html, height=780, scrolling=False)
+# Renderiza o jogo em tela cheia dentro do Streamlit
+components.html(game_html, height=840, scrolling=False)
