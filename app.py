@@ -1,604 +1,510 @@
 import streamlit as st
 import streamlit.components.v1 as components
 
-# Configuração da página para ocupar a tela inteira sem margens laterais
+# Configuração da página Streamlit (Armazenamento de layout)
 st.set_page_config(
-    page_title="Cobrinha Galáctica - Portal dos Buracos Negros",
-    layout="wide",
+    page_title="Cosmic Snake - Galáxia",
+    page_icon="🐍",
+    layout="centered",
     initial_sidebar_state="collapsed"
 )
 
-# CSS para remover padding, header e footer do Streamlit (experiência Fullscreen real)
+# CSS para remover margens e deixar o visual imersivo
 st.markdown("""
     <style>
+        .block-container {
+            padding-top: 1rem;
+            padding-bottom: 1rem;
+        }
         #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
         header {visibility: hidden;}
-        .block-container {
-            padding: 0rem !important;
-            margin: 0rem !important;
-            max-width: 100% !important;
-        }
-        iframe {
-            display: block;
-            border: none;
-            width: 100vw;
-            height: 100vh;
+        body {
+            background-color: #05050a;
+            color: white;
         }
     </style>
 """, unsafe_allow_html=True)
 
-# Motor do Jogo (HTML5 Canvas + CSS + JS) encapsulado em uma única string Python
-GAME_HTML = """
+# Motor do Jogo (HTML5 Canvas + JS embutido para rodar a 60 FPS no Streamlit)
+game_html = """
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            touch-action: none;
-        }
-        body, html {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #03010a;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-        canvas {
-            display: block;
-            width: 100vw;
-            height: 100vh;
-        }
-        /* Placar Superior */
-        #hud {
-            position: absolute;
-            top: 20px;
-            left: 25px;
-            color: #ffffff;
-            font-size: 24px;
-            font-weight: bold;
-            text-shadow: 0 0 12px rgba(0, 255, 200, 0.8);
-            pointer-events: none;
-            z-index: 10;
-            display: flex;
-            gap: 25px;
-        }
-        .hud-badge {
-            background: rgba(10, 10, 30, 0.65);
-            padding: 8px 18px;
-            border-radius: 20px;
-            border: 1px solid rgba(0, 255, 204, 0.4);
-            backdrop-filter: blur(4px);
-        }
-        /* Tela de Fim de Jogo */
-        #game-over-screen {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(3, 1, 15, 0.82);
-            backdrop-filter: blur(6px);
-            display: none;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 20;
-            color: white;
-            text-align: center;
-        }
-        #game-over-screen h1 {
-            font-size: 56px;
-            color: #ff4757;
-            text-shadow: 0 0 25px #ff4757;
-            margin-bottom: 10px;
-            letter-spacing: 3px;
-        }
-        #final-score {
-            font-size: 28px;
-            color: #00ffcc;
-            margin-bottom: 30px;
-        }
-        #restart-btn {
-            padding: 16px 42px;
-            font-size: 22px;
-            font-weight: bold;
-            color: #03010a;
-            background: linear-gradient(45deg, #00ffcc, #00b8ff);
-            border: none;
-            border-radius: 30px;
-            cursor: pointer;
-            box-shadow: 0 0 25px rgba(0, 255, 204, 0.6);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        #restart-btn:hover {
-            transform: scale(1.08);
-            box-shadow: 0 0 35px rgba(0, 255, 204, 0.9);
-        }
-        #restart-btn:active {
-            transform: scale(0.95);
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        background: #020208;
+        color: #fff;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        touch-action: none; /* Evita scroll no mobile */
+    }
+    #hud {
+        width: 100%;
+        max-width: 720px;
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 15px;
+        background: rgba(15, 15, 30, 0.85);
+        border: 1px solid rgba(100, 149, 237, 0.3);
+        border-radius: 10px 10px 0 0;
+        font-size: 1.1rem;
+        font-weight: bold;
+        text-shadow: 0 0 8px rgba(0, 212, 255, 0.6);
+    }
+    canvas {
+        display: block;
+        width: 100%;
+        max-width: 720px;
+        height: auto;
+        aspect-ratio: 1 / 1;
+        border: 1px solid rgba(100, 149, 237, 0.3);
+        border-top: none;
+        border-radius: 0 0 10px 10px;
+        cursor: crosshair;
+        box-shadow: 0 0 30px rgba(30, 60, 180, 0.4);
+    }
+    #game-over {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(5, 5, 20, 0.92);
+        border: 2px solid #00d4ff;
+        border-radius: 15px;
+        padding: 30px 40px;
+        text-align: center;
+        display: none;
+        box-shadow: 0 0 40px rgba(0, 212, 255, 0.5);
+        z-index: 10;
+    }
+    #game-over h1 {
+        color: #ff4757;
+        margin-bottom: 10px;
+        font-size: 2rem;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+    }
+    #game-over p {
+        font-size: 1.2rem;
+        margin-bottom: 20px;
+        color: #dfe4ea;
+    }
+    button {
+        background: linear-gradient(135deg, #00d4ff, #090979);
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        font-size: 1.1rem;
+        font-weight: bold;
+        border-radius: 25px;
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    button:hover {
+        transform: scale(1.05);
+        box-shadow: 0 0 15px #00d4ff;
+    }
+</style>
 </head>
 <body>
 
-    <!-- SAÍDA: Placar -->
-    <div id="hud">
-        <div class="hud-badge">Placar: <span id="score-val">0</span></div>
-        <div class="hud-badge">Recorde: <span id="high-score-val">0</span></div>
-    </div>
+<div id="hud">
+    <div>Placar: <span id="score">0</span></div>
+    <div>Recorde: <span id="highscore">0</span></div>
+    <div>Velocidade: <span id="speed-display">1.0</span>x</div>
+</div>
 
-    <!-- SAÍDA: Tela de Fim de Jogo -->
-    <div id="game-over-screen">
-        <h1>FIM DE JOGO</h1>
-        <div id="final-score">Pontuação Final: 0</div>
-        <button id="restart-btn" onclick="resetGame()">REINICIAR</button>
-    </div>
+<canvas id="gameCanvas" width="720" height="720"></canvas>
 
-    <canvas id="gameCanvas"></canvas>
+<div id="game-over">
+    <h1>Fim de Jogo</h1>
+    <p>Sua pontuação: <span id="final-score">0</span></p>
+    <button onclick="resetGame()">Reiniciar</button>
+</div>
 
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-const scoreEl = document.getElementById('score-val');
-const highScoreEl = document.getElementById('high-score-val');
-const gameOverScreen = document.getElementById('game-over-screen');
+const scoreEl = document.getElementById('score');
+const highscoreEl = document.getElementById('highscore');
+const speedEl = document.getElementById('speed-display');
+const gameOverScreen = document.getElementById('game-over');
 const finalScoreEl = document.getElementById('final-score');
 
-let width, height;
+// --- ARMAZENAMENTO (LocalStorage para Recorde) ---
+let highScore = localStorage.getItem('cosmicSnakeHighScore') || 0;
+highscoreEl.innerText = highScore;
 
-// ==========================================
-// MEMÓRIA & ARMAZENAMENTO
-// ==========================================
+// --- MEMÓRIA E ESTADO DO JOGO ---
 let snake = [];
+let snakeLength = 18;
+let segmentDistance = 6;
+let speed = 2.0; // Velocidade inicial pequena
+let angle = 0;
 let targetAngle = 0;
-let currentAngle = 0;
-let speed = 2.6;          // Velocidade inicial baixa
-let baseSpeed = 2.6;
 let score = 0;
-let highScore = localStorage.getItem('galactic_snake_highscore') || 0;
-highScoreEl.innerText = highScore;
-
 let isGameOver = false;
-let segmentDistance = 11;
-let snakeRadius = 11;
-let teleportCooldown = 0; // Evita loop infinito entre os buracos negros
+let teleportCooldown = 0;
 
-// Elementos do cenário (Galáxia)
-let stars = [];
-let planets = [];
-let nebulae = [];
-let blackHoles = [];
+// Ponteiro / Touch
+let pointerX = canvas.width / 2 + 100;
+let pointerY = canvas.height / 2;
 
-// Variedade de frutas espaciais
+// Frutas variadas
 const fruitTypes = [
-    { emoji: '🍎', color: '#ff4757' },
-    { emoji: '🍓', color: '#ff6b81' },
-    { emoji: '🍇', color: '#a55eea' },
-    { emoji: '🍊', color: '#ffa502' },
-    { emoji: '🍋', color: '#eccc68' },
-    { emoji: '🍉', color: '#2ed573' },
-    { emoji: '🍒', color: '#ff3838' },
-    { emoji: '🍍', color: '#ffd32a' }
+    { emoji: '🍎', color: '#ff4757', glow: 'rgba(255,71,87,0.7)' },
+    { emoji: '🍓', color: '#ff6b81', glow: 'rgba(255,107,129,0.7)' },
+    { emoji: '🍇', color: '#a55eea', glow: 'rgba(165,94,234,0.7)' },
+    { emoji: '🍊', color: '#ffa502', glow: 'rgba(255,165,2,0.7)' },
+    { emoji: '🥝', color: '#2ed573', glow: 'rgba(46,213,115,0.7)' },
+    { emoji: '🍒', color: '#eb3b5a', glow: 'rgba(235,59,90,0.7)' }
 ];
-let fruit = { x: 0, y: 0, radius: 16, type: fruitTypes[0], pulse: 0 };
+let currentFruit = null;
 
-// ==========================================
-// INICIALIZAÇÃO E REDIMENSIONAMENTO
-// ==========================================
-function resize() {
-    width = canvas.width = window.innerWidth;
-    height = canvas.height = window.innerHeight;
-    initGalaxy();
+// Buracos Negros (Portais)
+const blackHoles = [
+    { x: 140, y: 160, radius: 34, color: '#ff7f50', rotation: 0 },
+    { x: 580, y: 560, radius: 34, color: '#00d4ff', rotation: 0 }
+];
+
+// --- DESIGN DE FUNDO (Galáxia, Estrelas e Planetas) ---
+let stars = [];
+for (let i = 0; i < 220; i++) {
+    stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.8 + 0.3,
+        alpha: Math.random(),
+        twinkleSpeed: Math.random() * 0.02 + 0.005
+    });
 }
 
-function initGalaxy() {
-    // 1. Estrelas com efeito cintilante
-    stars = [];
-    for (let i = 0; i < 240; i++) {
-        stars.push({
-            x: Math.random() * width,
-            y: Math.random() * height,
-            r: Math.random() * 2 + 0.4,
-            alpha: Math.random(),
-            speed: Math.random() * 0.02 + 0.005
-        });
-    }
+function drawGalaxyBackground() {
+    // Fundo profundo
+    ctx.fillStyle = '#03030c';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // 2. Nebulosas suaves para profundidade
-    nebulae = [
-        { x: width * 0.25, y: height * 0.3, r: Math.max(width, height) * 0.35, color: 'rgba(88, 28, 135, 0.16)' },
-        { x: width * 0.78, y: height * 0.7, r: Math.max(width, height) * 0.38, color: 'rgba(15, 76, 129, 0.18)' },
-        { x: width * 0.5, y: height * 0.5, r: Math.max(width, height) * 0.3, color: 'rgba(0, 180, 160, 0.06)' }
-    ];
+    // Nebulosas
+    const neb1 = ctx.createRadialGradient(200, 200, 20, 200, 200, 320);
+    neb1.addColorStop(0, 'rgba(75, 0, 130, 0.25)');
+    neb1.addColorStop(0.5, 'rgba(25, 25, 112, 0.12)');
+    neb1.addColorStop(1, 'transparent');
+    ctx.fillStyle = neb1;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // 3. Planetas detalhados no fundo (sem colisão)
-    planets = [
-        { x: width * 0.16, y: height * 0.22, r: 58, c1: '#ff9a9e', c2: '#6a11cb', hasRings: true, angle: 0.4 },
-        { x: width * 0.84, y: height * 0.26, r: 38, c1: '#00f2fe', c2: '#09203f', hasRings: false, angle: 0 },
-        { x: width * 0.74, y: height * 0.80, r: 72, c1: '#f6d365', c2: '#9c27b0', hasRings: true, angle: -0.35 }
-    ];
+    const neb2 = ctx.createRadialGradient(540, 480, 20, 540, 480, 300);
+    neb2.addColorStop(0, 'rgba(0, 100, 180, 0.22)');
+    neb2.addColorStop(0.6, 'rgba(138, 43, 226, 0.08)');
+    neb2.addColorStop(1, 'transparent');
+    ctx.fillStyle = neb2;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // 4. Dois Buracos Negros (Portais interligados)
-    blackHoles = [
-        { x: width * 0.20, y: height * 0.72, r: 36, rotation: 0, colorInner: '#000000', colorRing: '#ff7b00', colorGlow: '#ff2e63' },
-        { x: width * 0.80, y: height * 0.32, r: 36, rotation: 0, colorInner: '#000000', colorRing: '#00e5ff', colorGlow: '#7b2cbf' }
-    ];
+    // Estrelas cintilantes
+    stars.forEach(s => {
+        s.alpha += s.twinkleSpeed;
+        const opacity = 0.3 + Math.abs(Math.sin(s.alpha)) * 0.7;
+        ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Planeta 1 (Estilo Saturno com anéis)
+    ctx.save();
+    ctx.translate(580, 140);
+    // Anel traseiro
+    ctx.strokeStyle = 'rgba(210, 180, 140, 0.45)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 75, 18, -0.3, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    // Corpo do planeta
+    const p1Grad = ctx.createRadialGradient(-15, -15, 5, 0, 0, 42);
+    p1Grad.addColorStop(0, '#f3d5a5');
+    p1Grad.addColorStop(0.6, '#b07b4f');
+    p1Grad.addColorStop(1, '#2a1a0e');
+    ctx.fillStyle = p1Grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
+    ctx.fill();
+    // Anel frontal
+    ctx.strokeStyle = 'rgba(235, 205, 165, 0.75)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 75, 18, -0.3, 0, Math.PI);
+    ctx.stroke();
+    ctx.restore();
+
+    // Planeta 2 (Gigante azulado)
+    ctx.save();
+    ctx.translate(120, 580);
+    const p2Grad = ctx.createRadialGradient(-20, -20, 10, 0, 0, 55);
+    p2Grad.addColorStop(0, '#54a0ff');
+    p2Grad.addColorStop(0.5, '#2e86de');
+    p2Grad.addColorStop(1, '#0a1931');
+    ctx.fillStyle = p2Grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 }
 
+function drawBlackHoles() {
+    blackHoles.forEach(bh => {
+        bh.rotation += 0.04;
+        ctx.save();
+        ctx.translate(bh.x, bh.y);
+
+        // Disco de acreção giratório
+        ctx.rotate(bh.rotation);
+        const grad = ctx.createRadialGradient(0, 0, bh.radius * 0.4, 0, 0, bh.radius * 1.9);
+        grad.addColorStop(0, '#000');
+        grad.addColorStop(0.35, bh.color);
+        grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.2)');
+        grad.addColorStop(1, 'transparent');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, bh.radius * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Espiral de energia
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+            ctx.beginPath();
+            ctx.arc(0, 0, bh.radius * (1.1 + i * 0.22), i * 2, i * 2 + Math.PI * 0.9);
+            ctx.stroke();
+        }
+
+        // Horizonte de eventos (centro negro)
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(0, 0, bh.radius * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    });
+}
+
+// --- ENTRADAS (Mouse e Touch) ---
+function updatePointer(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    pointerX = (clientX - rect.left) * scaleX;
+    pointerY = (clientY - rect.top) * scaleY;
+}
+
+canvas.addEventListener('mousemove', (e) => {
+    updatePointer(e.clientX, e.clientY);
+});
+
+canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const touch = e.touches[0];
+    updatePointer(touch.clientX, touch.clientY);
+}, { passive: false });
+
+canvas.addEventListener('touchstart', (e) => {
+    const touch = e.touches[0];
+    updatePointer(touch.clientX, touch.clientY);
+}, { passive: false });
+
+// --- PROCESSOS (Lógica do Jogo) ---
 function spawnFruit() {
-    const margin = 70;
-    let valid = false;
+    const type = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+    let fx, fy, valid = false;
     while (!valid) {
-        fruit.x = margin + Math.random() * (width - margin * 2);
-        fruit.y = margin + Math.random() * (height - margin * 2);
+        fx = 50 + Math.random() * (canvas.width - 100);
+        fy = 50 + Math.random() * (canvas.height - 100);
         valid = true;
-
-        // Evita nascer dentro dos buracos negros
+        // Evitar nascer dentro dos buracos negros
         for (let bh of blackHoles) {
-            const dist = Math.hypot(fruit.x - bh.x, fruit.y - bh.y);
-            if (dist < bh.r + 65) valid = false;
+            if (Math.hypot(fx - bh.x, fy - bh.y) < bh.radius * 2.3) {
+                valid = false;
+            }
         }
     }
-    fruit.type = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+    currentFruit = { x: fx, y: fy, radius: 14, ...type };
 }
 
 function resetGame() {
-    isGameOver = false;
-    score = 0;
-    speed = baseSpeed;
-    teleportCooldown = 0;
-    scoreEl.innerText = score;
-    gameOverScreen.style.display = 'none';
-
     snake = [];
-    const startX = width / 2;
-    const startY = height / 2;
-    currentAngle = 0;
-    targetAngle = 0;
-
-    // Tamanho inicial da cobrinha
-    for (let i = 0; i < 16; i++) {
+    const startX = canvas.width / 2;
+    const startY = canvas.height / 2;
+    snakeLength = 18;
+    for (let i = 0; i < snakeLength; i++) {
         snake.push({ x: startX - i * segmentDistance, y: startY });
     }
+    speed = 2.0;
+    angle = 0;
+    score = 0;
+    teleportCooldown = 0;
+    isGameOver = false;
+    scoreEl.innerText = score;
+    speedEl.innerText = (speed / 2).toFixed(1);
+    gameOverScreen.style.display = 'none';
     spawnFruit();
-}
-
-// ==========================================
-// ENTRADAS: Mouse e Touch Screen
-// ==========================================
-function updateTarget(clientX, clientY) {
-    if (snake.length === 0 || isGameOver) return;
-    const head = snake[0];
-    const dx = clientX - head.x;
-    const dy = clientY - head.y;
-    if (Math.hypot(dx, dy) > 10) {
-        targetAngle = Math.atan2(dy, dx);
-    }
-}
-
-window.addEventListener('mousemove', (e) => {
-    updateTarget(e.clientX, e.clientY);
-});
-
-window.addEventListener('touchstart', (e) => {
-    if (e.touches.length > 0) {
-        updateTarget(e.touches[0].clientX, e.touches[0].clientY);
-    }
-}, { passive: false });
-
-window.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    if (e.touches.length > 0) {
-        updateTarget(e.touches[0].clientX, e.touches[0].clientY);
-    }
-}, { passive: false });
-
-window.addEventListener('resize', resize);
-
-// ==========================================
-// PROCESSOS: Física, Colisão e Portais
-// ==========================================
-function normalizeAngle(angle) {
-    while (angle > Math.PI) angle -= Math.PI * 2;
-    while (angle < -Math.PI) angle += Math.PI * 2;
-    return angle;
 }
 
 function update() {
     if (isGameOver) return;
 
-    // Suavização da rotação em direção ao mouse/toque
-    let diff = normalizeAngle(targetAngle - currentAngle);
-    currentAngle += diff * 0.14;
-
     const head = snake[0];
-    let nextX = head.x + Math.cos(currentAngle) * speed;
-    let nextY = head.y + Math.sin(currentAngle) * speed;
+    if (teleportCooldown > 0) teleportCooldown--;
 
-    // Teleporte pelas bordas da tela (sem obstáculos nas paredes)
-    if (nextX < -snakeRadius) nextX = width + snakeRadius;
-    if (nextX > width + snakeRadius) nextX = -snakeRadius;
-    if (nextY < -snakeRadius) nextY = height + snakeRadius;
-    if (nextY > height + snakeRadius) nextY = -snakeRadius;
+    // Direção suave rumo ao mouse/touch
+    targetAngle = Math.atan2(pointerY - head.y, pointerX - head.x);
+    let diff = targetAngle - angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    angle += diff * 0.12;
 
-    // Teleporte pelos Buracos Negros (Um como porta para o outro)
-    if (teleportCooldown > 0) {
-        teleportCooldown--;
-    } else {
+    // Nova posição da cabeça
+    let newX = head.x + Math.cos(angle) * speed;
+    let newY = head.y + Math.sin(angle) * speed;
+
+    // Travessia infinita nas bordas (sem obstáculos)
+    if (newX < 0) newX = canvas.width;
+    if (newX > canvas.width) newX = 0;
+    if (newY < 0) newY = canvas.height;
+    if (newY > canvas.height) newY = 0;
+
+    // Teleporte nos Buracos Negros
+    if (teleportCooldown === 0) {
         for (let i = 0; i < blackHoles.length; i++) {
             const bh = blackHoles[i];
-            const dist = Math.hypot(nextX - bh.x, nextY - bh.y);
-            if (dist < bh.r * 0.85) {
-                const targetBh = blackHoles[(i + 1) % blackHoles.length];
-                // Sai do outro buraco negro mantendo a direção
-                nextX = targetBh.x + Math.cos(currentAngle) * (targetBh.r + 18);
-                nextY = targetBh.y + Math.sin(currentAngle) * (targetBh.r + 18);
-                teleportCooldown = 25;
+            if (Math.hypot(newX - bh.x, newY - bh.y) < bh.radius * 0.75) {
+                const targetBH = blackHoles[1 - i];
+                newX = targetBH.x + Math.cos(angle) * (targetBH.radius + 15);
+                newY = targetBH.y + Math.sin(angle) * (targetBH.radius + 15);
+                teleportCooldown = 30;
                 break;
             }
         }
     }
 
-    // Move a cabeça
-    head.x = nextX;
-    head.y = nextY;
+    snake.unshift({ x: newX, y: newY });
 
-    // Atualiza o corpo mantendo espaçamento fluido (ignora saltos de teleporte)
-    for (let i = 1; i < snake.length; i++) {
-        const prev = snake[i - 1];
-        const curr = snake[i];
-        const dx = prev.x - curr.x;
-        const dy = prev.y - curr.y;
-        const dist = Math.hypot(dx, dy);
-
-        // Se a distância for muito grande, houve teleporte (portal ou borda)
-        if (dist > 120) {
-            curr.x = prev.x;
-            curr.y = prev.y;
-        } else if (dist > segmentDistance) {
-            const angle = Math.atan2(dy, dx);
-            curr.x = prev.x - Math.cos(angle) * segmentDistance;
-            curr.y = prev.y - Math.sin(angle) * segmentDistance;
-        }
+    // Manter o tamanho da cobra
+    while (snake.length > snakeLength) {
+        snake.pop();
     }
 
-    // Colisão com a fruta (Come -> Aumenta Tamanho + Velocidade + Placar)
-    const distFruit = Math.hypot(head.x - fruit.x, head.y - fruit.y);
-    if (distFruit < snakeRadius + fruit.radius + 4) {
+    // Comer fruta
+    if (currentFruit && Math.hypot(newX - currentFruit.x, newY - currentFruit.y) < currentFruit.radius + 10) {
         score += 1;
+        snakeLength += 8; // Aumenta tamanho
+        speed = Math.min(speed + 0.15, 7.5); // Aumenta velocidade
         scoreEl.innerText = score;
+        speedEl.innerText = (speed / 2).toFixed(1);
+
         if (score > highScore) {
             highScore = score;
-            highScoreEl.innerText = highScore;
-            localStorage.setItem('galactic_snake_highscore', highScore);
-        }
-
-        // Aumenta velocidade progressivamente
-        speed = Math.min(speed + 0.14, 11.5);
-
-        // Aumenta o tamanho da cobrinha
-        const tail = snake[snake.length - 1];
-        for (let k = 0; k < 4; k++) {
-            snake.push({ x: tail.x, y: tail.y });
+            localStorage.setItem('cosmicSnakeHighScore', highScore);
+            highscoreEl.innerText = highScore;
         }
         spawnFruit();
     }
 
-    // Colisão com ela mesma (Fim de Jogo)
-    for (let i = 14; i < snake.length; i++) {
-        const seg = snake[i];
-        const distSelf = Math.hypot(head.x - seg.x, head.y - seg.y);
-        if (distSelf < snakeRadius * 1.15) {
-            triggerGameOver();
-            break;
+    // Colisão com o próprio corpo (ignora a cabeça e pescoço e evita falso positivo ao teleportar/atravessar tela)
+    if (teleportCooldown === 0 && snake.length > 25) {
+        for (let i = 22; i < snake.length; i++) {
+            const seg = snake[i];
+            const dist = Math.hypot(newX - seg.x, newY - seg.y);
+            if (dist < 7) {
+                endGame();
+                break;
+            }
         }
     }
-
-    // Animações do cenário
-    fruit.pulse += 0.08;
-    blackHoles.forEach(bh => bh.rotation += 0.045);
 }
 
-function triggerGameOver() {
+function endGame() {
     isGameOver = true;
-    finalScoreEl.innerText = `Pontuação Final: ${score}`;
-    gameOverScreen.style.display = 'flex';
+    finalScoreEl.innerText = score;
+    gameOverScreen.style.display = 'block';
 }
 
-// ==========================================
-// RENDERIZAÇÃO: Galáxia, Portais, Fruta e Cobra
-// ==========================================
-function drawGalaxy() {
-    // Fundo espacial profundo
-    const bgGrad = ctx.createRadialGradient(width / 2, height / 2, 50, width / 2, height / 2, Math.max(width, height));
-    bgGrad.addColorStop(0, '#0f0c29');
-    bgGrad.addColorStop(0.5, '#070417');
-    bgGrad.addColorStop(1, '#020108');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    // Nebulosas
-    for (let neb of nebulae) {
-        const g = ctx.createRadialGradient(neb.x, neb.y, 10, neb.x, neb.y, neb.r);
-        g.addColorStop(0, neb.color);
-        g.addColorStop(1, 'transparent');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(neb.x, neb.y, neb.r, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    // Estrelas cintilantes
-    for (let s of stars) {
-        s.alpha += s.speed;
-        if (s.alpha > 1 || s.alpha < 0.2) s.speed = -s.speed;
-        ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    // Planetas detalhados
-    for (let p of planets) {
-        ctx.save();
-        ctx.translate(p.x, p.y);
-
-        // Anel traseiro
-        if (p.hasRings) {
-            ctx.save();
-            ctx.rotate(p.angle);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-            ctx.lineWidth = 8;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, p.r * 1.75, p.r * 0.42, 0, Math.PI, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        // Esfera do planeta com sombreamento 3D
-        const pGrad = ctx.createRadialGradient(-p.r * 0.3, -p.r * 0.3, p.r * 0.1, 0, 0, p.r);
-        pGrad.addColorStop(0, p.c1);
-        pGrad.addColorStop(1, p.c2);
-        ctx.fillStyle = pGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Anel frontal
-        if (p.hasRings) {
-            ctx.save();
-            ctx.rotate(p.angle);
-            ctx.strokeStyle = 'rgba(255, 220, 180, 0.45)';
-            ctx.lineWidth = 7;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, p.r * 1.75, p.r * 0.42, 0, 0, Math.PI);
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        ctx.restore();
-    }
-}
-
-function drawBlackHoles() {
-    for (let bh of blackHoles) {
-        ctx.save();
-        ctx.translate(bh.x, bh.y);
-
-        // Brilho externo / Horizonte de eventos
-        const glow = ctx.createRadialGradient(0, 0, bh.r * 0.5, 0, 0, bh.r * 2.1);
-        glow.addColorStop(0, bh.colorRing);
-        glow.addColorStop(0.5, bh.colorGlow + '66');
-        glow.addColorStop(1, 'transparent');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(0, 0, bh.r * 2.1, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Disco de acreção rotativo
-        ctx.save();
-        ctx.rotate(bh.rotation);
-        for (let i = 0; i < 4; i++) {
-            ctx.rotate(Math.PI / 2);
-            ctx.strokeStyle = i % 2 === 0 ? bh.colorRing : bh.colorGlow;
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.arc(0, 0, bh.r * 1.18, 0, Math.PI * 0.75);
-            ctx.stroke();
-        }
-        ctx.restore();
-
-        // Núcleo negro absoluto
-        ctx.fillStyle = bh.colorInner;
-        ctx.beginPath();
-        ctx.arc(0, 0, bh.r * 0.85, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
-    }
-}
-
+// --- SAÍDA (Renderização) ---
 function drawFruit() {
-    const scale = 1 + Math.sin(fruit.pulse) * 0.12;
+    if (!currentFruit) return;
     ctx.save();
-    ctx.translate(fruit.x, fruit.y);
-
-    // Halo brilhante da fruta
-    const fGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, fruit.radius * 1.9);
-    fGlow.addColorStop(0, fruit.type.color + 'aa');
-    fGlow.addColorStop(1, 'transparent');
-    ctx.fillStyle = fGlow;
-    ctx.beginPath();
-    ctx.arc(0, 0, fruit.radius * 1.9, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Emoji da fruta variada
-    ctx.scale(scale, scale);
-    ctx.font = '28px sans-serif';
+    ctx.shadowColor = currentFruit.glow;
+    ctx.shadowBlur = 18;
+    ctx.font = '26px Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fruit.type.emoji, 0, 2);
-
+    ctx.fillText(currentFruit.emoji, currentFruit.x, currentFruit.y);
     ctx.restore();
 }
 
 function drawSnake() {
-    // Desenha da cauda para a cabeça
     for (let i = snake.length - 1; i >= 0; i--) {
         const seg = snake[i];
-        const ratio = i / snake.length;
-        const radius = snakeRadius * (1 - ratio * 0.42);
+        // Evita desenhar segmentos esticados na borda
+        if (i < snake.length - 1) {
+            const next = snake[i + 1];
+            if (Math.hypot(seg.x - next.x, seg.y - next.y) > 40) continue;
+        }
 
-        ctx.fillStyle = i === 0 ? '#ffffff' : `hsl(${165 + i * 2.5}, 100%, ${60 - ratio * 25}%)`;
-        ctx.shadowColor = i === 0 ? '#00ffcc' : 'transparent';
-        ctx.shadowBlur = i === 0 ? 15 : 0;
+        const isHead = (i === 0);
+        const radius = isHead ? 10 : Math.max(4, 9 - (i / snake.length) * 4);
 
+        ctx.save();
+        ctx.fillStyle = isHead ? '#00ffcc' : `hsl(${160 + i * 2}, 100%, 50%)`;
+        if (isHead) {
+            ctx.shadowColor = '#00ffcc';
+            ctx.shadowBlur = 15;
+        }
         ctx.beginPath();
         ctx.arc(seg.x, seg.y, radius, 0, Math.PI * 2);
         ctx.fill();
-    }
-    ctx.shadowBlur = 0;
 
-    // Olhos na cabeça direcionados para o movimento
-    if (snake.length > 0) {
-        const head = snake[0];
-        ctx.save();
-        ctx.translate(head.x, head.y);
-        ctx.rotate(currentAngle);
-        ctx.fillStyle = '#03010a';
-        ctx.beginPath();
-        ctx.arc(4, -4.5, 2.6, 0, Math.PI * 2);
-        ctx.arc(4, 4.5, 2.6, 0, Math.PI * 2);
-        ctx.fill();
+        // Olhos na cabeça
+        if (isHead) {
+            ctx.fillStyle = '#000';
+            const eyeOffsetX = Math.cos(angle + 0.6) * 5;
+            const eyeOffsetY = Math.sin(angle + 0.6) * 5;
+            const eyeOffsetX2 = Math.cos(angle - 0.6) * 5;
+            const eyeOffsetY2 = Math.sin(angle - 0.6) * 5;
+            ctx.beginPath();
+            ctx.arc(seg.x + eyeOffsetX, seg.y + eyeOffsetY, 2, 0, Math.PI * 2);
+            ctx.arc(seg.x + eyeOffsetX2, seg.y + eyeOffsetY2, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
     }
 }
 
-function loop() {
-    update();
-    drawGalaxy();
+function gameLoop() {
+    drawGalaxyBackground();
     drawBlackHoles();
     drawFruit();
+    update();
     drawSnake();
-    requestAnimationFrame(loop);
+    requestAnimationFrame(gameLoop);
 }
 
-// Iniciar sistema
-resize();
+// Iniciar o jogo
 resetGame();
-loop();
+gameLoop();
 </script>
 </body>
 </html>
 """
 
-# Renderiza o jogo em tela cheia dentro do Streamlit
-components.html(GAME_HTML, height=900, scrolling=False)
+# Título minimalista acima do jogo
+st.markdown("<h2 style='text-align: center; color: #00d4ff;'>🌌 Labirinto Cósmico das Cobrinhas</h2>", unsafe_allow_html=True)
+
+# Renderiza o jogo em tela integrada
+components.html(game_html, height=820, scrolling=False)
